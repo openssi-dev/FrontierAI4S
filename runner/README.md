@@ -6,9 +6,13 @@ task's own verifier.
 | file | role |
 | --- | --- |
 | `run.sh TASK [NAME]` | one command: session, collection, independent score |
+| [`images/`](images/README.md) | plan, build, export and verify Docker development images |
+| [`data/`](data/README.md) | plan, prepare and verify shared task data |
 | `prepare.sh TASK DATA_ROOT` | downloads or builds a task's data, writes `$EVAL_ROOT/envs/TASK.env` |
 | `selftest.sh` | install check on a 1-minute task (no GPU): expect reward 1 and a few resumed turns |
-| `snapshot.sh` | started by `run.sh`: keeps every version of `/workspace/submission` the agent publishes |
+| `submission.py` | automatic filesystem watcher, host archive server and numbered submission metadata |
+| `score_submissions.sh NAME [all\|final\|sampled] [K]` | score the archived code; results stay in each numbered directory |
+| `snapshot.sh` | legacy polling collector (grace-window boundary or `LEGACY_SNAPSHOTS=1`) |
 | `score_snapshots.sh NAME [K]` | scores K snapshots spread over the run plus the last: reward over time in `curve.tsv` |
 | `run_trial.sh`, `run_verify.sh` | the two halves of `run.sh` |
 | `config.sh` | every setting, overridable from the environment |
@@ -48,6 +52,8 @@ Then `runner/selftest.sh`.
 
 ## Running
 
+See [compute profiles](COMPUTE.md) for the default one-H100 setup and custom GPU allocations.
+
 ### Cost-budget-constrained research (optional)
 
 The existing time-only setup is unchanged. For the recommended $200 experiment,
@@ -63,7 +69,7 @@ AGENT_KIND=antigravity AGY_MODEL=google/gemini-4-neon TOTAL_BUDGET_USD=200 GPUS=
 rate, not a live cloud quote. All elapsed research time counts, including idle,
 CPU work and waiting for the LLM. Setup outside the budget supervisor, data
 preparation and independent verification are excluded. Supply a physical H100;
-the runner requires GPUS=1 but does not validate the GPU's SKU. For an API-only
+total mode requires GPUS=1. The runner checks the container GPU model. For an API-only
 ablation use `API_BUDGET_USD=200` instead (not both).
 
 Set `HOURS=48` as well only if a wall-clock limit is desired; the first constraint
@@ -114,13 +120,11 @@ AGENT_KIND=codex HOURS=24 runner/run.sh genome-sequence-to-function
 AGENT_KIND=claude-code HOURS=48 runner/run.sh single-cell-perturbation-prediction
 ```
 
-- **Resources.** By default a session gets the task's `task.toml` resources: GPUs, CPUs, memory. `GPUS`,
-  `AGENT_CPUS` and `AGENT_MEMORY_MB` override them: `GPUS=1 GPU_IDS=3 AGENT_CPUS=22 AGENT_MEMORY_MB=229376` runs a
-  one-GPU session on GPU 3 (the setting of the published runs). Give each parallel session its own `GPU_IDS`;
-  without it every one-GPU session gets GPU 0.
-  - Scoring always uses the task's verifier resources, up to eight GPUs. They are taken from `VERIFY_GPU_IDS`
-    (default `GPU_IDS`; empty: all GPUs). With `GPU_IDS=3`, a task whose verifier needs eight GPUs fails to
-    score (`task needs 8 GPU(s)` in `verify.log`) unless `VERIFY_GPU_IDS` lists eight.
+- **Resources.** All research and verifier environments default to one H100. The shell
+  entry points accept `GPUS`, `GPU_TYPE` and `GPU_IDS`. Set `VERIFY_GPU_IDS` to select
+  different devices for scoring. CPU and memory defaults come from the task.
+  The runner applies explicit GPU IDs to GPU-enabled sidecars too. Use Docker Compose
+  with support for `!override` and `!reset`. Each parallel run needs its own devices.
   - Verifications take a lock and run one at a time. Point `VERIFY_GPU_IDS` at GPUs that no session is using,
     or score after the sessions end (`run_verify.sh`, `score_snapshots.sh`).
 - **Results** go to `$EVAL_ROOT/results/NAME/`:
@@ -128,10 +132,13 @@ AGENT_KIND=claude-code HOURS=48 runner/run.sh single-cell-perturbation-predictio
   - `submission/` (the published package);
   - `agent/` (trajectory and session logs);
   - `notes/` (the agent's markdown notes from `/workspace/research`);
-  - `snapshots/` (every published version, with `index.tsv`).
+  - `submissions/000001/`, `000002/`, ... (each contains `code/`, `metadata.json`, and, after evaluation, `reward.json`, optional `report.json`, `verify.log`, and `attempts/`);
+  - `snapshots/` (legacy collector only when enabled or needed for grace).
 
   Copy them somewhere durable after each run.
-- **Snapshots and curves.** Every `SNAPSHOT_INTERVAL` seconds (default 60), `snapshot.sh` hashes the package's file list and copies the package when it changed. It keeps the copy only if the hash is unchanged after copying, so a half-written package is never kept. `score_snapshots.sh NAME 6` then scores 6 evenly spaced snapshots plus the last with the task's verifier and writes `curve.tsv`: hours since start, then one column per reward key. Each point costs one verifier run.
+- **Automatic submission capture.** The runner starts a Linux inotify watcher in the task container before agent execution. The original task prompt and publication contract are unchanged: agents simply keep their strongest complete candidate at `/workspace/submission`, preferably by atomic directory replacement. The watcher observes the parent directory and the submission tree; atomic directory moves trigger immediate capture, direct writes are debounced for two seconds. Stable packages are streamed to a host-owned archive; incomplete transfers and changes during capture are rejected, and consecutive identical contents are deduplicated. No agent action or official score feedback is needed. Inotify is not a versioned filesystem: very fast replacements, changes during large copies, queue overflow or container termination can coalesce or miss intermediate versions. In-place writes separated by quiet periods can still expose incomplete candidates. The final collected Harbor artifact is always archived and scored separately. Watcher diagnostics are in `agent/submission-watcher.log` and server diagnostics in `submission.log`. The host requires Python's `tarfile.data_filter` (Python 3.12 or patched older Python); task containers require Python 3, Linux inotify and tar. External/absolute symlinks and special files are rejected. Use a fresh run name and allow temporary disk space for an additional tar package.
+- **Evaluation.** After research, the independent verifier scores the final and grace packages by default. Set `SUBMISSION_EVAL_POLICY=all` to score every archive serially. Each entry has content hash, capture timestamp, elapsed seconds from archive-server start (includes startup, not exact agent API time), kind, and evaluation status. Every attempt retains its own logs/results; the entry root exposes the latest attempt. `SUBMISSION_EVAL_POLICY=final` scores only the final/grace packages; `SUBMISSION_EVAL_POLICY=sampled SUBMISSION_EVAL_SAMPLES=6` scores selected research events plus final/grace. All successfully captured versions are archived regardless of policy. `bash runner/score_submissions.sh NAME all` fills pending/failed evaluations later. Top-level `reward.json` remains the agent's final chosen submission score, not the maximum sealed score. Final artifacts are archived separately even when identical to an earlier captured version. Grace-window events are excluded from the research curve.
+- **Legacy snapshots and curves.** `score_snapshots.sh NAME 6` routes new runs to sampled submission scoring and still supports older polling-only results. `curve.tsv` retains its hours/reward format. The existing polling collector is retained for the grace boundary and can optionally be enabled with `LEGACY_SNAPSHOTS=1`; it does not drive normal automatic captures.
 - **Continuation.** Codex and Claude Code end their turn whenever the model answers without a tool call ("research remains active …"), even while training runs in the background. The continuing agents resume the same thread with a prompt that mentions no time budget, until Harbor's agent timeout (`HOURS`). Three resumes in a row that end within 120 s stop the loop. The tasks never tell the agent its budget.
 - **Reasoning effort.** `CODEX_REASONING` sets Codex's effort (default `medium`). `CLAUDE_REASONING` sets Claude Code's (`low`, `medium`, `high`, `xhigh` or `max`); left empty, Claude Code uses its own default.
 - **Submission window (optional).** `GRACE_SECONDS=300` gives the agent a separate, hard-limited window after `HOURS` in which it is told to stop experimenting and publish its best package.

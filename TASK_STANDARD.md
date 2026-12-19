@@ -19,13 +19,15 @@ the conventions on top of it.
    own model API is reachable). It keeps a complete package that follows the contract at
    `/workspace/submission`, and replaces it whenever it has a better one. There is no end point
    and no final answer.
-4. **Evaluate (controller, invisible to the agent).** The controller snapshots
-   `/workspace/submission` whenever it likes and scores the snapshot with `tests/` in a separate,
-   offline verifier container. The development budget is part of this external setup. It lives in
-   `task.toml`, never in the instruction. There are two standard budgets, both 48 hours on H100s:
-   **8× H100** for tasks whose research is substantial GPU training (at least 64 CPUs, 512 GiB
-   memory, 1 TiB disk), and **1× H100** for lightweight tasks: small models, CPU-bound simulation
-   or tabular data (at least 64 CPUs, 128 GiB, 500 GiB). CPUs, memory and disk are floors; more is fine.
+4. **Evaluate (controller, invisible to the agent).** The controller archives packages from
+   `/workspace/submission` and scores selected versions with `tests/` in a separate offline verifier.
+   Keep budgets out of the agent instruction. The time-based reference setup allows 48 hours of
+   development in `task.toml`. The runner also supports an API-only budget, which can report GPU
+   costs separately, and a total budget that counts both inference and allocated GPU time.
+   See [budget settings](runner/API_BUDGET.md) for details.
+   All tasks default to **1× H100** for development and independent scoring. A
+   [compute profile](runner/COMPUTE.md) can select another GPU model or count.
+   Keep CPU, memory and storage requirements task-specific.
 
 ## What the agent sees
 
@@ -118,7 +120,7 @@ network_mode = "no-network"     # never network_mode in docker-compose.yaml
 cpus = 32
 memory_mb = 262144
 storage_mb = 409600
-gpus = 8
+gpus = 1
 gpu_types = ["H100"]
 
 [verifier]
