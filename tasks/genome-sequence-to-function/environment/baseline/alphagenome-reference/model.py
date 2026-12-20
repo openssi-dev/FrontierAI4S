@@ -4,7 +4,8 @@ from torch import nn
 from alphagenome_pytorch import AlphaGenome
 from alphagenome_pytorch.config import DtypePolicy
 from alphagenome_pytorch.layers import RMSBatchNorm
-from reference.alphagenome_50m.model import DENSE_TRACKS
+
+from prediction_contract import DENSE_TRACKS
 
 INPUT = 1_048_576
 TARGET = 196_608
@@ -96,3 +97,13 @@ class FullModel(nn.Module):
         out["junctions"] = torch.asinh(junction[:, row, col, track].float())
         out["contact_maps"] = self.contact(pair)
         return out
+
+
+def load_model(checkpoint, device):
+    """Load either a full training checkpoint or its inference-only export."""
+    payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    if payload.get("architecture") != "alphagenome-full":
+        raise ValueError("Expected an alphagenome-full checkpoint")
+    model = FullModel()
+    model.load_state_dict(payload["model"], strict=True)
+    return model.to(device).eval()

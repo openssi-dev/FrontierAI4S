@@ -28,7 +28,6 @@ RUN mkdir -p /workspace/submission /workspace/research \
       /workspace/data/reference /workspace/data/public /workspace/data/metadata \
       /workspace/data/labels /workspace/data/scoring /workspace/data/targets \
       /workspace/data/variant_evals \
-    && chmod 755 /workspace/baseline/*/*.sh \
-      /workspace/baseline/alphagenome-reference/reference/alphagenome_50m/*.sh
+    && chmod 755 /workspace/baseline/*/*.sh
 
 CMD ["sleep", "infinity"]

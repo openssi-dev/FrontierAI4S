@@ -12,6 +12,8 @@ import torch
 from torch.utils.data import Dataset
 import zarr
 
+from prediction_contract import DENSE_TRACKS
+
 
 def _open_part(path: Path):
     if path.suffix == ".zarr" and not path.exists() and path.with_suffix(".zarr.zip").is_file():
@@ -26,15 +28,9 @@ def _open_part(path: Path):
     return zarr.open_group(str(path), mode="r"), None
 
 
-DENSE_FAMILIES = (
-    "atac",
-    "dnase",
-    "procap",
-    "cage",
-    "rna_seq",
-    "chip_tf",
-    "chip_histone",
-)
+DENSE_FAMILIES = tuple(DENSE_TRACKS)
+
+
 def normalize_splice_positions(value) -> np.ndarray:
     """Normalize Arrow's nested-list representation to the public [4, 512] array."""
 
@@ -221,11 +217,3 @@ class AlphaGenomeDataset(Dataset):
             np.asarray(example["contact_maps/mask"], dtype=bool)
         )
         return result
-
-
-def single_example_collate(items):
-    """Keep variable-size event tensors intact; the reference currently trains at batch one."""
-
-    if len(items) != 1:
-        raise ValueError("The compact event loader currently requires batch_size=1")
-    return items[0]

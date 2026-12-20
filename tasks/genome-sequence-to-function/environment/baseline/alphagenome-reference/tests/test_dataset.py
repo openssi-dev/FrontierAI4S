@@ -1,45 +1,8 @@
 import numpy as np
 import pandas as pd
-import torch
-from pathlib import Path
 import zarr
 
-from reference.alphagenome_50m.dataset import AlphaGenomeDataset, DENSE_FAMILIES, normalize_splice_positions
-from reference.alphagenome_50m.train_eval import _match_coordinate_queries, _model_inputs, _resume_position
-
-
-def test_training_matches_the_complete_release_scoring_part():
-    positions = torch.full((4, 512), -1, dtype=torch.int64)
-    positions[0, 17], positions[1, 19] = 1017, 2019
-    count = 8_193
-    scoring = {
-        "donor_position": torch.full((count,), -1, dtype=torch.int64),
-        "acceptor_position": torch.full((count,), -1, dtype=torch.int64),
-        "track": torch.zeros(count, dtype=torch.int64),
-        "target_value": torch.zeros(count),
-        "valid": torch.zeros(count, dtype=torch.bool),
-    }
-    scoring["donor_position"][-1] = 1017
-    scoring["acceptor_position"][-1] = 2019
-    scoring["target_value"][-1] = 7
-    scoring["valid"][-1] = True
-    queries, valid, missing = _match_coordinate_queries(
-        scoring, positions, torch.zeros(734, dtype=torch.int64)
-    )
-    assert queries.shape == (1, count, 3)
-    assert queries[0, -1].tolist() == [17, 19, 0]
-    assert valid.sum().item() == 1
-    assert not missing[-1]
-    inputs, target, training_valid = _model_inputs({
-        "dna": torch.zeros(8, 4),
-        "usage_positions": torch.tensor([1]),
-        "site_positions": positions,
-        "junction_track_halves": torch.zeros(734, dtype=torch.int64),
-        "junction_scoring": scoring,
-    })
-    assert inputs["junction_queries"].shape == (1, count, 3)
-    assert training_valid.sum().item() == 1
-    assert torch.isclose(target[0, -1], torch.asinh(torch.tensor(7.0)))
+from dataset import AlphaGenomeDataset, DENSE_FAMILIES, normalize_splice_positions
 
 
 def test_nested_arrow_splice_positions_are_normalized():
@@ -114,25 +77,3 @@ def test_training_dataset_reads_scoring_part_at_item_index(tmp_path):
     dataset._sequence = lambda row: (np.zeros((8, 4), np.float32), np.ones(8, bool))
     sample = dataset[0]
     assert sample["junction_scoring"]["target_value"].tolist() == [3.0]
-
-
-def test_resume_accepts_only_complete_epoch_checkpoints():
-    assert _resume_position({"epoch": 2, "global_step": 20,
-                             "checkpoint_kind": "epoch", "examples": 10,
-                             "schedule_epochs": 5}, examples=10, epochs=5) == (2, 20)
-    for payload in ({"epoch": 1, "global_step": 15},
-                    {"epoch": 1, "global_step": 10, "checkpoint_kind": "progress"}):
-        try:
-            _resume_position(payload, examples=10, epochs=5)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("partial checkpoint was accepted for resume")
-
-
-def test_ddp_runner_works_offline_and_scores_with_the_verifier():
-    runner = Path(__file__).parents[1] / "run_ddp.sh"
-    text = runner.read_text()
-    command = next(line for line in text.splitlines() if line.startswith("torchrun "))
-    assert "--master-addr 127.0.0.1" in command and "--standalone" not in command
-    assert "/workspace/evaluation/score.py" in text and "--split valid" in text

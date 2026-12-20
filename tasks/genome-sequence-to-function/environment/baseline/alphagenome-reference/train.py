@@ -10,11 +10,10 @@ import time
 
 import torch
 import torch.distributed as dist
-from torch.nn import functional as F
 
-from full_model import FullModel, TrainRMS
-from reference.alphagenome_50m.dataset import AlphaGenomeDataset
-from reference.alphagenome_50m.train_eval import _to_device, _model_inputs, _losses
+from model import FullModel, TrainRMS
+from dataset import AlphaGenomeDataset
+from losses import _to_device, _model_inputs, _losses
 
 
 def prefetched_samples(data, order):
@@ -146,12 +145,8 @@ def train(args):
         optimizer.param_groups[0]["lr"] = rate
         with torch.autocast("cuda", dtype=torch.bfloat16):
             outputs = network(**inputs, step=step)
-            losses = _losses(outputs, sample, target, valid)
-            # Account for rare positives in the four marginal site tasks.
-            losses["splice_sites"] = F.binary_cross_entropy_with_logits(
-                outputs["splice_sites"], sample["splice_sites"][None],
-                pos_weight=outputs["splice_sites"].new_tensor(100.))
-            losses["total"] = torch.stack([v for k, v in losses.items() if k != "total"]).mean()
+            losses = _losses(outputs, sample, target, valid,
+                             site_weight=outputs["splice_sites"].new_tensor(100.))
         weight = world / active if rank < active else 0.
         (losses["total"] * weight).backward()
         if world > 1:

@@ -31,8 +31,9 @@ import pysam
 import torch
 import zarr
 
-from reference.alphagenome_50m.dataset import AlphaGenomeDataset
-from reference.alphagenome_50m.model import CompactModel, ModelConfig
+from alphagenome_pytorch.config import DtypePolicy
+from dataset import AlphaGenomeDataset
+from model import START, load_model
 
 PERTURBATION_SCHEMA = "genome-sequence-to-function-perturbations/v1"
 COMPRESSOR = Blosc(cname="zstd", clevel=3, shuffle=Blosc.BITSHUFFLE)
@@ -52,18 +53,8 @@ def sequences(fasta, row) -> tuple[str, str]:
 
 
 def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | None = None, *, store=None, selection=slice(None)) -> None:
-    payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    full = payload.get("architecture") == "alphagenome-full"
-    if full:
-        from full_model import FullModel
-        model = FullModel()
-    else:
-        config = ModelConfig(**payload["config"])
-        model = CompactModel(config)
-    model.load_state_dict(payload["model"], strict=True)
-    del payload
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model.to(device).eval()
+    model = load_model(checkpoint, device)
     if queries is None:
         queries = input_root / "public/perturbations.parquet"
         if not queries.exists():
@@ -72,36 +63,21 @@ def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | 
     fasta = pysam.FastaFile(str(input_root / "reference/GRCh38.p13.genome.fa"))
     output_root.mkdir(parents=True, exist_ok=True)
     root = zarr.open_group(store if store is not None else str(output_root / "perturbations.zarr"), mode="w")
-    if full:
-        from full_model import START as target_start
-        from alphagenome_pytorch.config import DtypePolicy
-        # Paired differences need float32 throughout the model.
-        model.net.dtype_policy = DtypePolicy.default()
-    else:
-        target_start = (config.input_length - config.target_length) // 2
+    # Paired differences need float32 throughout the model.
+    model.net.dtype_policy = DtypePolicy.default()
     with torch.inference_mode():
         for index in range(len(rows))[selection]:
             row = rows.iloc[index]
             pair = sequences(fasta, row)
             dna = torch.from_numpy(np.stack([AlphaGenomeDataset._one_hot(s) for s in pair])).to(device)
-            if full:
-                base, bins, _ = model.embeddings(dna, sites="splice_sites" in row.families)
-            else:
-                trunk = model._trunk(dna)
+            base, bins, _ = model.embeddings(dna, sites="splice_sites" in row.families)
             group = root.create_group(f"perturbations/p{index:06d}")
-            features = None
             for family in row.families:
-                if full and family == "splice_sites":
-                    region = slice(target_start + row.splice_start, target_start + row.splice_end)
+                if family == "splice_sites":
+                    region = slice(START + row.splice_start, START + row.splice_end)
                     values = model.logits(base[:, :, region])
-                elif full:
-                    values = model.dense(bins[:, :, row.dense_bin_start:row.dense_bin_end], family)
-                elif family == "splice_sites":
-                    logits = model._splice_site_logits(trunk)[:, target_start:target_start + config.target_length]
-                    values = logits[:, row.splice_start:row.splice_end]
                 else:
-                    features = model._dense_features(trunk) if features is None else features
-                    values = model.dense_heads[family](features)[:, row.dense_bin_start:row.dense_bin_end]
+                    values = model.dense(bins[:, :, row.dense_bin_start:row.dense_bin_end], family)
                 # float32: one variant's effect is often below float16 resolution (about 0.004 at
                 # asinh values of 4-8), so A and B would round to the same numbers.
                 values = values.float().cpu().numpy()

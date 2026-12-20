@@ -2,7 +2,7 @@
 import torch
 from alphagenome_pytorch.config import DtypePolicy
 
-from full_model import FullModel, TrainRMS
+from model import FullModel, TrainRMS
 
 
 def test_reference_normalization():
