@@ -49,12 +49,10 @@ reward.
 
   Train targets are stored as 8-bit codes with per-track ranges. The supplied dataset reader
   decodes them per example; validation targets are full precision.
-- `/workspace/baseline/alphagenome-reference/`: the full-resolution starter and the historical compact model.
-  - `full_model.py` and `train_full.py` for single-GPU training at 128 bp trunk resolution;
-  - the model, data loader and multi-GPU training (`reference/alphagenome_50m/`, `run_ddp.sh`);
-  - `predict.py`/`infer.sh` and `perturb.py`/`perturb.sh`, which write the required outputs;
-  - `package.sh` and `publish.sh`, a README with the commands, and RESULTS with the scores we
-    reproduced (215M parameters, trained on all training intervals).
+- `/workspace/baseline/alphagenome-reference/` contains the 450M full-resolution starter.
+  - `model.py`, `dataset.py`, `losses.py` and `train.py` support single-GPU and distributed training.
+  - `predict.py` and `perturb.py` implement the two submission entry points.
+  - `README.md` documents training, packaging and publication. `RESULTS.md` reports V5 scores.
 - `/workspace/references/`: related models and papers, not verified in this setup.
 - `/workspace/evaluation/`: the verifier's own scoring code. `score.py` scores validation track
   predictions, `score_variants.py` scores the development variant split, and `variant_scoring.py`
@@ -90,9 +88,7 @@ checkpoints and experiments under `/workspace/research`.
 
 ## Continuous research
 
-There is no end point. The historical compact baseline has already been trained and scored in this setup:
-`baseline/alphagenome-reference/RESULTS.md` has its numbers and `reproduction/` its training log,
-per-track validation Pearson and development variant scores. Do not train it again to confirm them.
+Use the existing V5 results in `baseline/alphagenome-reference/RESULTS.md` as the starting point.
 Check your own pipeline with a short run instead: a few training steps, `score.py` on validation,
 `score_variants.py` on the development variant split, and publication. Then repeat:
 

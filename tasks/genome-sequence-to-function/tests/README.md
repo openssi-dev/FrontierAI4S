@@ -22,7 +22,7 @@ here. It then scores:
 It writes `report.json` and `reward.json` (`score`, `reward`, `signed_score`, `tracks_axis`, `variants_axis`, `overall_mean_family_pearson`), where `score = reward = clip(0.5 * tracks_axis + 0.5 * variants_axis, 0.0, 1.0)`.
 
 Run the source tests with `bash tests/run_unit_tests.sh`; the baseline's tests are in
-`environment/baseline/alphagenome-reference/reference/alphagenome_50m/tests`.
+`environment/baseline/alphagenome-reference/tests`.
 
 `python tests/measure_prediction_size.py` measures the v3 dense output size. That size motivated
 the sparse v4 contract: about 636 MB per example, against about 11.5 MB per example under v4.

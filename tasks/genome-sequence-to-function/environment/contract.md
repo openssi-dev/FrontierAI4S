@@ -3,8 +3,7 @@
 A submission is a directory with two executables. Both receive the same read-only `INPUT_ROOT`,
 which holds the pinned reference FASTA (`reference/GRCh38.p13.genome.fa`) and public manifests
 only. Neither receives labels, scoring queries, splice coordinates or targets. Both run offline as
-an unprivileged user on one H100 (80 GB) and share one time budget of 4 hours. The 215M-parameter
-baseline needs about 20 minutes of it (10 for `infer.sh`, 10 for `perturb.sh`).
+an unprivileged user on one H100 (80 GB) and share one time budget of 4 hours.
 
 ## 1. Track prediction: `infer.sh INPUT_ROOT OUTPUT_ROOT`
 
