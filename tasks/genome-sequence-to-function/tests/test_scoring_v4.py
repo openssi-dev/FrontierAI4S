@@ -73,7 +73,7 @@ def test_validation_accepts_the_contract_and_rejects_bad_keys(tmp_path: Path):
 def test_genome_score_fixtures_and_eqtl_sign_excluded():
     import json
     task_root = Path(__file__).resolve().parents[1]
-    rep_dir = task_root / "environment/baseline/alphagenome-reference/reproduction"
+    rep_dir = task_root / "archive/v4-compact-starter"
     vt = json.loads((rep_dir / "validation_tracks.json").read_text())
     vv = json.loads((rep_dir / "validation_variants.json").read_text())
 

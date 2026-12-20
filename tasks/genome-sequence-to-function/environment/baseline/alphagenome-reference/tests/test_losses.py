@@ -35,3 +35,21 @@ def test_training_matches_the_complete_release_scoring_part():
     assert inputs["junction_queries"].shape == (1, count, 3)
     assert training_valid.sum().item() == 1
     assert torch.isclose(target[0, -1], torch.asinh(torch.tensor(7.0)))
+
+
+def test_site_weight_only_affects_positive_sites():
+    from dataset import DENSE_FAMILIES
+    from losses import _losses
+
+    dense = {key: {"values": torch.zeros(1), "mask": torch.ones(1, dtype=torch.bool)}
+             for key in DENSE_FAMILIES}
+    sample = dict(dense=dense, splice_sites=torch.tensor([0., 1.]),
+                  splice_usage=dense["atac"], contact_maps=torch.zeros(1),
+                  contact_map_mask=torch.ones(1, dtype=torch.bool))
+    outputs = {key: torch.zeros(1, 1) for key in (*dense, "contact_maps", "junctions", "splice_usage")}
+    outputs["splice_sites"] = torch.zeros(1, 2)
+    args = (outputs, sample, torch.zeros(1, 1), torch.tensor([False]))
+    probe = _losses(*args)
+    weighted = _losses(*args, site_weight=torch.tensor(100.))
+    torch.testing.assert_close(weighted["splice_sites"], probe["splice_sites"] * 50.5)
+    torch.testing.assert_close(weighted["total"], weighted["splice_sites"] / 11)

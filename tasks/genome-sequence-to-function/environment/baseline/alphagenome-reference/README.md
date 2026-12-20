@@ -76,3 +76,8 @@ including optimizer and RNG state. The prediction schema stays at v4 under V5 sc
 Run `python -m pytest tests` for the starter checks. Before publishing, complete
 the package README with the training provenance, compute, results and limitations.
 Use `bash publish.sh "$RUN/package" /workspace/submission` to install it.
+
+To check an existing checkpoint against an exported package on CPU, run
+`STARTER_CHECKPOINT="$RUN/latest.pt" STARTER_EXPORT="$RUN/package/last.pt" python -m pytest tests/test_checkpoint.py`.
+The test compares every parameter and persistent buffer. It skips the weight comparison
+when the files are unspecified.
