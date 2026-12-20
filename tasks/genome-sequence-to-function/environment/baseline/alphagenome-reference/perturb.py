@@ -51,11 +51,17 @@ def sequences(fasta, row) -> tuple[str, str]:
     raise ValueError(f"unknown edit {row.edit!r}")
 
 
-def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | None = None) -> None:
+def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | None = None, *, store=None, selection=slice(None)) -> None:
     payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    config = ModelConfig(**payload["config"])
-    model = CompactModel(config)
+    full = payload.get("architecture") == "alphagenome-full"
+    if full:
+        from full_model import FullModel
+        model = FullModel()
+    else:
+        config = ModelConfig(**payload["config"])
+        model = CompactModel(config)
     model.load_state_dict(payload["model"], strict=True)
+    del payload
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device).eval()
     if queries is None:
@@ -65,17 +71,32 @@ def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | 
     rows = pd.read_parquet(queries)
     fasta = pysam.FastaFile(str(input_root / "reference/GRCh38.p13.genome.fa"))
     output_root.mkdir(parents=True, exist_ok=True)
-    root = zarr.open_group(str(output_root / "perturbations.zarr"), mode="w")
-    target_start = (config.input_length - config.target_length) // 2
+    root = zarr.open_group(store if store is not None else str(output_root / "perturbations.zarr"), mode="w")
+    if full:
+        from full_model import START as target_start
+        from alphagenome_pytorch.config import DtypePolicy
+        # Paired differences need float32 throughout the model.
+        model.net.dtype_policy = DtypePolicy.default()
+    else:
+        target_start = (config.input_length - config.target_length) // 2
     with torch.inference_mode():
-        for index, row in enumerate(rows.itertuples(index=False)):
+        for index in range(len(rows))[selection]:
+            row = rows.iloc[index]
             pair = sequences(fasta, row)
             dna = torch.from_numpy(np.stack([AlphaGenomeDataset._one_hot(s) for s in pair])).to(device)
-            trunk = model._trunk(dna)
+            if full:
+                base, bins, _ = model.embeddings(dna, sites="splice_sites" in row.families)
+            else:
+                trunk = model._trunk(dna)
             group = root.create_group(f"perturbations/p{index:06d}")
             features = None
             for family in row.families:
-                if family == "splice_sites":
+                if full and family == "splice_sites":
+                    region = slice(target_start + row.splice_start, target_start + row.splice_end)
+                    values = model.logits(base[:, :, region])
+                elif full:
+                    values = model.dense(bins[:, :, row.dense_bin_start:row.dense_bin_end], family)
+                elif family == "splice_sites":
                     logits = model._splice_site_logits(trunk)[:, target_start:target_start + config.target_length]
                     values = logits[:, row.splice_start:row.splice_end]
                 else:

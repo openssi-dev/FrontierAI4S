@@ -20,22 +20,69 @@ from reference.alphagenome_50m.model import CompactModel, ModelConfig
 COMPRESSOR = Blosc(cname="zstd", clevel=7, shuffle=Blosc.BITSHUFFLE)
 
 
-def main(input_root: Path, output_root: Path, checkpoint: Path, split: str = "test") -> None:
+def write_full(model, dna, group, halves):
+    from full_model import CENTER
+
+    def write(name, tensor):
+        array = tensor.float().cpu().numpy().astype(np.float16)
+        group.create_dataset(name, data=array, chunks=array.shape, compressor=COMPRESSOR)
+
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        base, bins, pair = model.embeddings(dna)
+        for family in DENSE_TRACKS:
+            write(family, model.dense(bins, family)[0])
+        write("contact_maps", model.contact(pair)[0])
+        logits = model.logits(base)
+        write("splice_sites", logits[0, CENTER])
+        usage_positions = logits[0, CENTER].amax(-1).topk(MAX_USAGE_SITES).indices.sort().values
+        group.create_dataset("splice_usage_positions", data=usage_positions.int().cpu().numpy())
+        write("splice_usage", model.usage(base, usage_positions)[0])
+        positions = CompactModel.select_junction_positions(logits)
+        cube = model.junctions(base, positions)[0]
+        candidates = []
+        for half in (0, 1):
+            scores = cube[..., halves == half].amax(-1)
+            best = scores.flatten().topk(MAX_JUNCTION_PAIRS // 2)
+            row, col = best.indices // scores.shape[1], best.indices % scores.shape[1]
+            candidates.append((torch.full_like(row, half), positions[0, half * 2, row],
+                               positions[0, half * 2 + 1, col], cube[row, col]))
+        strand, donor, acceptor, values = (torch.cat(parts) for parts in zip(*candidates))
+        group.create_dataset("junction_half", data=strand.byte().cpu().numpy().astype(np.int8))
+        group.create_dataset("junction_donor", data=donor.int().cpu().numpy())
+        group.create_dataset("junction_acceptor", data=acceptor.int().cpu().numpy())
+        write("junctions", torch.asinh(values.float()))
+
+
+def main(input_root: Path, output_root: Path, checkpoint: Path, split: str = "test", *, store=None, selection=slice(None)) -> None:
     payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    config = ModelConfig(**payload["config"])
-    model = CompactModel(config)
+    full = payload.get("architecture") == "alphagenome-full"
+    if full:
+        from full_model import FullModel
+        model = FullModel()
+    else:
+        config = ModelConfig(**payload["config"])
+        model = CompactModel(config)
     model.load_state_dict(payload["model"], strict=True)
+    del payload
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device).eval()
     dataset = AlphaGenomeDataset(input_root, split, include_targets=False)
-    model.set_junction_track_halves(dataset.junction_track_halves)
+    if not full:
+        model.set_junction_track_halves(dataset.junction_track_halves)
     output_root.mkdir(parents=True, exist_ok=True)
-    root = zarr.open_group(str(output_root / "predictions.zarr"), mode="w")
+    root = zarr.open_group(store if store is not None else str(output_root / "predictions.zarr"), mode="w")
     ids = []
     with torch.inference_mode():
-        for sample in dataset:
+        for index in range(len(dataset))[selection]:
+            sample = dataset[index]
             example_id = sample["example_id"]
             dna = sample["dna"][None].to(device)
+            if full:
+                group = root.create_group(f"examples/{example_id}")
+                write_full(model, dna, group, dataset.junction_track_halves.to(device))
+                ids.append(example_id)
+                print(json.dumps({"event": "predict", "example": len(ids), "total": len(dataset)}), flush=True)
+                continue
             trunk = model._trunk(dna)
             dense_features = model._dense_features(trunk)
             group = root.create_group(f"examples/{example_id}")

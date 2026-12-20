@@ -9,7 +9,7 @@
 The development split (`variant_evals/valid`) covers the same 13 evaluations as the hidden test
 split, at about 40 % of its size, on disjoint variants. The 12 non-redundant evaluations
 (excluding diagnostic `eqtl_sign`) are chance-calibrated and averaged across 5 branches to form
-`variants_axis` (weight 0.5 in the V4 reward alongside `tracks_axis`).
+`variants_axis` (weight 0.5 in the V5 reward alongside `tracks_axis`).
 """
 import argparse
 import json

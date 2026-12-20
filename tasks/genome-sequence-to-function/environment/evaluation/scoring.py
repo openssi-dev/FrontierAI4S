@@ -55,7 +55,7 @@ GENOME_CONSTANT: dict[str, float] = {
     "traitgym_mendelian": 0.10182767624020887,
 }
 PREDICTION_SCHEMA = "genome-sequence-to-function-predictions/v4"
-REPORT_SCHEMA = "genome-sequence-to-function-report/v4"
+REPORT_SCHEMA = "genome-sequence-to-function-report/v5"
 TARGET_BP = 196_608
 INPUT_BP = 1_048_576
 USAGE_TRACKS = JUNCTION_TRACKS = 734
@@ -198,6 +198,44 @@ def _junction_prediction(pred, queries: pd.DataFrame, track_halves: np.ndarray):
     return output, missing
 
 
+class SitePrecision:
+    """Exact pooled AP. Only positive thresholds contribute to recall changes."""
+
+    def __init__(self):
+        self.scores = []
+        self.positives = []
+
+    def update(self, scores, labels):
+        self.scores.append(np.asarray(scores, dtype=np.float32))
+        self.positives.append(np.asarray(labels, dtype=bool))
+
+    def report(self):
+        channels = {}
+        for i, name in enumerate(("donor+", "acceptor+", "donor-", "acceptor-")):
+            positives = np.concatenate([x[y[:, i], i] for x, y in zip(self.scores, self.positives)])
+            count = len(positives)
+            total = sum(len(block) for block in self.scores)
+            prevalence = count / total
+            ap = None
+            normalized = 0.0
+            if count:
+                thresholds, counts = np.unique(positives, return_counts=True)
+                # Left insertion includes ALL tied negatives at a positive threshold.
+                above = np.zeros(len(counts), dtype=np.int64)
+                for block in self.scores:
+                    ordered = np.sort(block[:, i])
+                    above += len(block) - np.searchsorted(ordered, thresholds)
+                true_positives = counts[::-1].cumsum()[::-1]
+                ap = float(np.dot(counts, true_positives / above) / count)
+                if count < total:
+                    normalized = (ap - prevalence) / (1 - prevalence)
+            channels[name] = dict(positives=count, total=total, prevalence=prevalence,
+                                  ap=ap, normalized_ap=normalized)
+        aps = [v["ap"] for v in channels.values()]
+        return {"channels": channels, "macro_ap": mean(aps) if None not in aps else None,
+                "normalized_ap": mean(v["normalized_ap"] for v in channels.values())}
+
+
 def score(prediction_root: Path, labels: Path, split: str = "test") -> dict:
     """labels: a release root (or the grader's /labels mount) holding labels/, scoring/,
     targets/ and public/junction_tracks.parquet for `split`."""
@@ -208,6 +246,7 @@ def score(prediction_root: Path, labels: Path, split: str = "test") -> dict:
     metrics = {**{k: PerTrackMoments(v) for k, v in DENSE_TRACKS.items()},
                "splice_sites": PerTrackMoments(4), "splice_usage": PerTrackMoments(USAGE_TRACKS),
                "junctions": PerTrackMoments(JUNCTION_TRACKS), "contact_maps": PerTrackMoments(28)}
+    sites = SitePrecision()
     for example_index, row in enumerate(rows.itertuples(index=False)):
         target_root, store = _open_target(labels / row.target_shard)
         target = target_root[row.target_group]
@@ -215,8 +254,10 @@ def score(prediction_root: Path, labels: Path, split: str = "test") -> dict:
         for family in DENSE_TRACKS:
             metrics[family].update(np.asarray(pred[family]), np.arcsinh(np.asarray(target[f"{family}/values"])),
                                    np.asarray(target[f"{family}/mask"], bool))
-        metrics["splice_sites"].update(np.asarray(pred["splice_sites"]),
-                                       np.asarray(target["splice_sites/values"], np.float32))
+        site_scores = np.asarray(pred["splice_sites"], np.float32)
+        site_targets = np.asarray(target["splice_sites/values"], np.float32)
+        metrics["splice_sites"].update(site_scores, site_targets)
+        sites.update(site_scores, site_targets)
         hidden = np.asarray(target["splice_site_usage/positions"], np.int64)
         usage, usage_missing = _usage_prediction(pred, hidden)
         metrics["splice_usage"].update(usage, np.arcsinh(np.asarray(target["splice_site_usage/values"])),
@@ -233,7 +274,8 @@ def score(prediction_root: Path, labels: Path, split: str = "test") -> dict:
             store.close()
     families = {k: v.report() for k, v in metrics.items()}
     overall = float(np.mean([x["mean_pearson"] for x in families.values()]))
-    track_summary = tracks_axis_score(families)
+    families["splice_sites"].update(sites.report())
+    track_summary = tracks_axis_score(families, v5=True)
     return {
         "schema": REPORT_SCHEMA,
         "split": split,
@@ -249,17 +291,19 @@ def score(prediction_root: Path, labels: Path, split: str = "test") -> dict:
 def _finite(x: float) -> float:
     val = float(x)
     if not math.isfinite(val):
-        raise ValueError("Nonfinite genome V4 score input")
+        raise ValueError("Nonfinite genome score input")
     return val
 
 
-def tracks_axis_score(families: dict) -> dict:
+def tracks_axis_score(families: dict, *, v5=False) -> dict:
     """Compute Axis 1 (Functional genomic tracks): equal mean across 5 biological modalities."""
     fam_vals = {
         k: _finite(families[k]["mean_pearson"] if isinstance(families[k], dict) else families[k])
         for names in TRACK_GROUPS.values()
         for k in names
     }
+    if v5:
+        fam_vals["splice_sites"] = _finite(families["splice_sites"]["normalized_ap"])
     modalities = {
         group: mean(fam_vals[k] for k in names)
         for group, names in TRACK_GROUPS.items()
@@ -285,6 +329,8 @@ def variants_axis_score(
         val = _finite(entry["model"] if isinstance(entry, dict) else entry)
         raw_vals[k] = val
         calibrated[k] = (val - b) / (1.0 - b)
+    if isinstance(variants["enhancer_gene"], dict) and "matched_concordance" in variants["enhancer_gene"]:
+        calibrated["enhancer_gene"] = _finite(variants["enhancer_gene"]["matched_concordance"])
     branches = {
         "eQTL": mean((calibrated["eqtl_causality"], calibrated["eqtl_coefficient"])),
         "Other molecular QTL": mean(calibrated[k] for k in ("sqtl_causality", "caqtl", "bqtl_spi1")),
@@ -303,6 +349,13 @@ def variants_axis_score(
     }
 
 
+def ssi_v5_genome_score(families: dict, variants: dict) -> dict:
+    if "matched_concordance" not in variants["enhancer_gene"]:
+        raise ValueError("Missing distance adjustment")
+    return _combined_score(tracks_axis_score(families, v5=True), variants_axis_score(variants),
+                           site_metric="Normalized AP")
+
+
 def ssi_v4_genome_score(
     families: dict,
     variants: dict,
@@ -310,7 +363,13 @@ def ssi_v4_genome_score(
 ) -> dict:
     """Exact V4 / V3 genome score: clip(0.5 * tracks_axis + 0.5 * variants_axis, 0.0, 1.0)."""
     t = tracks_axis_score(families)
-    v = variants_axis_score(variants, constants=constants)
+    raw = dict(variants)
+    if isinstance(raw["enhancer_gene"], dict):
+        raw["enhancer_gene"] = raw["enhancer_gene"]["model"]
+    return _combined_score(t, variants_axis_score(raw, constants=constants))
+
+
+def _combined_score(t, v, site_metric="Pearson"):
     axes = {
         "Functional genomic tracks": t["tracks_axis"],
         "Variant and perturbation effects": v["variants_axis"],
@@ -328,7 +387,8 @@ def ssi_v4_genome_score(
         "branches": v["branches"],
         "calibrated_variants": v["calibrated_variants"],
         "diagnostics": {
-            **{f"Pearson / {k}": val for k, val in t["families"].items()},
+            **{f"Pearson / {k}": val for k, val in t["families"].items() if k != "splice_sites"},
+            f"{site_metric} / splice_sites": t["families"]["splice_sites"],
             **{f"Variant / {k}": val for k, val in v["raw_variants"].items()},
         },
     }

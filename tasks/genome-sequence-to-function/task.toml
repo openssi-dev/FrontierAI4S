@@ -3,13 +3,13 @@ artifacts = ["/workspace/submission"]
 
 [task]
 name = "frontierai4s/genome-sequence-to-function"
-version = "4.0.0"
+version = "5.0.0"
 description = "Develop a human 1-Mb sequence-to-function model at AlphaGenome scale (5,930 tracks, eleven output families) and its variant-effect predictions."
 keywords = ["model-development", "genomics", "sequence-to-function", "alphagenome", "variant-effect"]
 
 [metadata]
 data_status = "AlphaGenome public training data (FOLD_0), all 41,020 eligible train intervals; train targets 8-bit; ~360 GB materialized"
-evaluation_status = "reward (score): clip(0.5 * tracks_axis [5 modalities] + 0.5 * variants_axis [5 chance-calibrated branches, excluding eqtl_sign], 0, 1); pure-sequence AlphaGenome / Borzoi / Enformer anchors"
+evaluation_status = "reward (score): clip(0.5 * tracks_axis [5 modalities including normalized splice-site AP] + 0.5 * variants_axis [5 branches including distance-matched enhancer concordance, excluding eqtl_sign], 0, 1); pure-sequence AlphaGenome / Borzoi / Enformer anchors"
 
 [agent]
 timeout_sec = 172800.0         # 48-hour development budget

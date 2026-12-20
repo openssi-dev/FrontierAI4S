@@ -19,23 +19,23 @@ The runner downloads the pinned prepared release and verifies every archive. The
 
 ## Workspace
 
-- `/workspace/baseline/alphagenome-reference/` contains the 215.3-million-parameter reproduction of the AlphaGenome recipe. It trains on the full training split in about 4 hours on eight H100 GPUs, within the task's 48-hour budget. It includes a data loader, multi-GPU training, inference and packaging code. [Starting recipe](environment/baseline/alphagenome-reference/README.md).
+- `/workspace/baseline/alphagenome-reference/` contains a full-resolution 450M starter and the legacy compact 215.3M starter. The compact model trains on the full training split in about 4 hours on eight H100 GPUs, within the task's 48-hour budget. It includes a data loader, multi-GPU training, inference and packaging code. [Starting recipe](environment/baseline/alphagenome-reference/README.md).
 - `/workspace/references/` describes AlphaGenome, Borzoi, Enformer and TraitGym and points to the related methods and papers. [Reference models and papers](environment/references/README.md), [AlphaGenome research code](https://github.com/google-deepmind/alphagenome_research/tree/eecf3d60234dda0428f5f083d22e518b72487ce0).
 - `/workspace/evaluation/` provides the track and variant scorers for development. The contract specifies both executable entry points and the required outputs in `/workspace/submission/`. [Submission contract](environment/contract.md).
 
 ## Evaluation
 
-The score gives equal weight to functional track prediction and variant and perturbation effects. The track score uses Pearson correlation on transformed signals and gives equal weight to five biological modalities. The variant score measures performance above a constant predictor and gives equal weight to five branches. The verifier averages the two scores and clips the result to the range from 0 to 1.
+The score gives equal weight to functional track prediction and variant and perturbation effects. The V5 track score uses prevalence-normalized average precision for splice sites and Pearson correlation for the other families and gives equal weight to five biological modalities. The variant score uses signed distance-matched concordance for enhancer–gene and constant-predictor calibration elsewhere and gives equal weight to five branches. The verifier averages the two scores and clips the result to the range from 0 to 1.
 
 The verifier runs the submission's `infer.sh` and `perturb.sh` offline. It validates and seals both outputs, then a separate grader checks their hashes and scores them against the held-out targets and labels.
 
-| Reference point | Raw score |
+| Historical V4 reference point | V4 raw score |
 | --- | ---: |
 | Trivial control | 0.000 |
 | 215.3M task starter | 0.212 |
 | Frontier reference (AlphaGenome Fold 0 + CADD on two TraitGym panels) | 0.676 |
 
-All three scores use the same held-out test and metric. On the leaderboard, the trivial control maps to 0, the frontier reference maps to 0.5, and the metric's best value maps to 1.
+These historical scores use the V4 metric. V5 requires separate calibration. On the leaderboard, the trivial control maps to 0, the frontier reference maps to 0.5, and the metric's best value maps to 1.
 
 ## Running
 
