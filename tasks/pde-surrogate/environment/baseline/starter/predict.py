@@ -25,7 +25,7 @@ def main(input_dir, output_dir):
     for case in index["cases"]:
         with h5py.File(Path(input_dir) / "cases" / f"{case['case_id']}.h5", "r") as f:
             x = f["input"][()].astype(np.float32)             # (T_in, C, X, Y)
-        ds = case["dataset"]
+        ds = case.get("observation_scenario", case["dataset"])
         if ds in stats:                                        # known dataset: training statistics
             m, s = (np.array(stats[ds][k], dtype=np.float32)[:, None, None] for k in ("mean", "std"))
         else:                                                  # unseen dataset: statistics of the context frames
@@ -33,7 +33,12 @@ def main(input_dir, output_dir):
         xn = torch.from_numpy((x - m) / s).permute(1, 0, 2, 3).to(device)   # (C, T_in, X, Y)
         if xn.shape[1] < cfg["context"]:                       # pad context by repeating the first frame
             xn = torch.cat([xn[:, :1].expand(-1, cfg["context"] - xn.shape[1], -1, -1), xn], dim=1)
-        pred = model.rollout(xn, int(case["n_steps_out"])).cpu().numpy() * s + m   # (K, C, X, Y)
+        if x.shape[-1] == 1:
+            # The network pools twice. Extend the observed line inside the network only.
+            pred = model.rollout(xn.expand(-1, -1, -1, 4), int(case["n_steps_out"]))[..., 1:2]
+        else:
+            pred = model.rollout(xn, int(case["n_steps_out"]))
+        pred = pred.cpu().numpy() * s + m
         with h5py.File(Path(output_dir) / "cases" / f"{case['case_id']}.h5", "w") as f:
             f.create_dataset("prediction", data=pred.astype(np.float32))
     print(f"wrote {len(index['cases'])} predictions to {output_dir}")

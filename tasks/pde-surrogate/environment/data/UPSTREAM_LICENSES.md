@@ -1,15 +1,13 @@
-# Upstream licenses and attribution
+# Data licenses and attribution
 
-| Resource | Use in this task | License | Notes |
-| --- | --- | --- | --- |
-| `thuerey-group/pde-transformer-ape2d`, `-ape2d-full` (Holzschuh, Liu, Kohl, Thuerey, ICML 2025) | pretraining corpus, pinned download; the [task's data release](MATERIALIZE.md) redistributes truncated heads and held-out tails of nine files with attribution | MIT | generated with `exponax` 0.1.0; the full release's `hyp.hdf5` duplicates `diff.hdf5` and is excluded |
-| `thuerey-group/pde-transformer` checkpoints | released-model reference; not available to agents | MIT | pinned `d5889aab16b1fe82e82940b612d54a8f0773e542` |
-| `pdetransformer` package (tum-pbs/pde-transformer) | code for the PDE-Transformer reference | MIT | requires `transformers<5` |
-| The Well datasets `polymathic-ai/{turbulent_radiative_layer_2D, active_matter}` (Ohana et al., NeurIPS 2024 D&B) | transfer datasets, pinned download | CC-BY-4.0 | |
-| `the_well` package (PolymathicAI/the_well) | CNextU-net reference retraining; metric definition | BSD-3-Clause | the published baseline checkpoints `polymathic-ai/FNO-*`, `UNetConvNext-*` declare **no license** and are not used or redistributed |
-| `pdearena/NavierStokes-2D` (Gupta & Brandstetter, 2022) | transfer dataset, pinned download | MIT | upstream README holds only the license tag; layout documented in this task |
-| `hzk17/DPOT` weights (Hao et al., ICML 2024) | released-model reference; not available to agents | Apache-2.0 | the DPOT code repositories carry no license file and NVIDIA-restricted headers; the task ships no DPOT code |
-| `neuraloperator` | dependency of `the_well` models | MIT | |
-| PDEBench, Poseidon/PDEgym, MeshGraphNets, PROSE | excluded | CC-BY-4.0 / CC-BY-NC-4.0 / unstated / MIT | |
+The task ships manifests and data preparation code. Field arrays are materialized from the publishers by the operator.
 
-Cite the source papers when publishing results on this task.
+| Dataset | Attribution and terms |
+| --- | --- |
+| APE2D | Holzschuh, Liu, Kohl and Thuerey, *PDE-Transformer*, ICML 2025. MIT. [Dataset](https://huggingface.co/datasets/thuerey-group/pde-transformer-ape2d-full) |
+| PDEArena Navier–Stokes | Gupta and Brandstetter, *Towards Multi-spatiotemporal-scale Generalized PDE Modeling*, 2022. MIT. [Dataset](https://huggingface.co/datasets/pdearena/NavierStokes-2D) |
+| The Well Active Matter and Turbulent Radiative Layer | Ohana et al., *The Well*, NeurIPS 2024. CC BY 4.0. [Active Matter](https://huggingface.co/datasets/polymathic-ai/active_matter) · [Turbulent Radiative Layer](https://huggingface.co/datasets/polymathic-ai/turbulent_radiative_layer_2D) |
+| MDCK barrier assays | CC BY 4.0. Credit the deposit authors when sharing the measured density data and describe any transformations. [Zenodo](https://zenodo.org/records/10594283) |
+| Lipid bilayer FRAP | Cheng, Ullo and Case. CC0 1.0. [Zenodo](https://zenodo.org/records/7963395) |
+| Kolmogorov-flow PIV | Schatz laboratory. The public repository does not specify a dataset reuse license. The materializer downloads from the public deposit. [OSF](https://doi.org/10.17605/osf.io/tez6c) |
+| NTNU flume elevation | CC0 1.0. [DataverseNO](https://doi.org/10.18710/MRTNPI) |

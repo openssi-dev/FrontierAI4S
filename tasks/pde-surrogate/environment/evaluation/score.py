@@ -97,7 +97,7 @@ def load_prediction(path: Path, shape):
     return arr, None
 
 
-def score(input_dir: Path, truth_dir: Path, output_dir: Path):
+def score(input_dir: Path, truth_dir: Path, output_dir: Path, *, case_outputs=None, observed_metrics=None):
     index = json.loads((input_dir / "index.json").read_text())
     if index.get("contract") != CONTRACT:
         raise SystemExit(f"index.json contract {index.get('contract')!r} != {CONTRACT!r}")
@@ -107,15 +107,19 @@ def score(input_dir: Path, truth_dir: Path, output_dir: Path):
         with h5py.File(truth_dir / "cases" / f"{cid}.h5", "r") as f:
             target = f["target"][()].astype(np.float64)
             fields = [str(x) for x in f.attrs["fields"]]
+            valid = f["target_valid"][()] if observed_metrics is not None and "target_valid" in f else None
         if not np.isfinite(target).all():
             # staged from the pinned data by the verifier itself: a non-finite target is a data or
             # grader fault, never a measured model score, so it aborts scoring instead of becoming a 0
             raise ValueError(f"{cid}: the staged truth contains non-finite values")
-        pred, reason = load_prediction(output_dir / "cases" / f"{cid}.h5", target.shape)
+        path = case_outputs[cid] if case_outputs is not None else output_dir / "cases" / f"{cid}.h5"
+        pred, reason = load_prediction(path, target.shape)
         if reason is not None:
             failures.append({"case_id": cid, "dataset": ds, "reason": reason})
             per = np.full((target.shape[0], target.shape[1]), VRMSE_MAX)
             nj = np.full(target.shape[0], VRMSE_MAX)
+        elif valid is not None and not valid.all():
+            per, nj = observed_metrics(pred, target, valid)
         else:
             per, nj = vrmse(pred, target), nrmse_joint(pred, target)
         by_step = per.mean(axis=1)

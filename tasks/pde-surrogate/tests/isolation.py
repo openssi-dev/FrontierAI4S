@@ -40,7 +40,6 @@ UNSHARE_ALL = ["--unshare-all"]
 # Docker containers usually cannot configure the loopback of a new network namespace ("bwrap: loopback: Failed
 # RTM_NEWADDR"); then every namespace but the network one is still available, and the container's own
 # network policy (task.toml no-network, compose network_mode: none) is what keeps the package offline.
-UNSHARE_NO_NET = ["--unshare-user-try", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try"]
 _UNSHARE = None
 
 
@@ -49,7 +48,7 @@ def unshare_flags():
     global _UNSHARE
     if _UNSHARE is None:
         _UNSHARE = False
-        for flags in (UNSHARE_ALL, UNSHARE_NO_NET):
+        for flags in (UNSHARE_ALL,):
             try:
                 subprocess.run(["bwrap", *flags, "--ro-bind", "/", "/", "true"], check=True, capture_output=True, timeout=30)
                 _UNSHARE = flags
@@ -100,7 +99,7 @@ def _bwrap_command(sealed: Path, inp: Path, outp: Path):
                           for d in Path(prefix).glob("lib/python*/site-packages/nvidia/*/lib") if d.is_dir()})
     ld_path = ":".join(["/tmp/driver-libs", *nvidia_libs, "/usr/lib/x86_64-linux-gnu", "/usr/lib64"])
     env = {"PATH": f"{sys.prefix}/bin:/usr/bin:/bin", "HOME": "/home/runner", "TMPDIR": "/tmp", "PYTHONDONTWRITEBYTECODE": "1",
-           "PYTHONUNBUFFERED": "1", "HF_HUB_OFFLINE": "1", "PIP_NO_INDEX": "1", "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS", "8"),
+           "PYTHONUNBUFFERED": "1", "HF_HUB_OFFLINE": "1", "PIP_NO_INDEX": "1", "CUBLAS_WORKSPACE_CONFIG": ":4096:8", "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS", "8"),
            "LD_LIBRARY_PATH": ld_path,
            "CUDA_VISIBLE_DEVICES": os.environ.get("CUDA_VISIBLE_DEVICES", "0")}
     for k, v in env.items():
@@ -118,7 +117,7 @@ def bwrap_available() -> bool:
 
 def bwrap_detail() -> str:
     flags = unshare_flags()
-    return "all namespaces" if flags == UNSHARE_ALL else ("no network namespace (container policy keeps the package offline)" if flags else "unavailable")
+    return "all namespaces" if flags == UNSHARE_ALL else "unavailable"
 
 
 RUNNER_UID = int(os.environ.get("PDE_SURROGATE_RUNNER_UID", "10001"))
@@ -140,10 +139,36 @@ def _make_readable(path: Path):
     subprocess.run(["chmod", "-R", "a+rX", "--", str(path)], capture_output=True, timeout=600)
 
 
+def _deny_network_sockets():
+    # The offline OCI namespace already denies outside egress. This also denies
+    # INET sockets to avoid reaching the verifier's own loopback if UID isolation
+    # is used, or if Bubblewrap runs without its own network namespace.
+    import ctypes
+    import errno
+    lib = ctypes.CDLL("libseccomp.so.2")
+    lib.seccomp_init.argtypes = [ctypes.c_uint32]
+    lib.seccomp_init.restype = ctypes.c_void_p
+    lib.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
+    lib.seccomp_load.argtypes = [ctypes.c_void_p]
+    lib.seccomp_release.argtypes = [ctypes.c_void_p]
+    lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+    ctx = lib.seccomp_init(0x7fff0000)  # SCMP_ACT_ALLOW
+    if not ctx:
+        raise RuntimeError("required seccomp filter could not initialize")
+    try:
+        action = 0x00050000 | errno.EPERM
+        syscall = lib.seccomp_syscall_resolve_name(b"socket")
+        if syscall < 0 or lib.seccomp_rule_add(ctx, action, syscall, 0) or lib.seccomp_load(ctx):
+            raise RuntimeError("required seccomp socket filter failed")
+    finally:
+        lib.seccomp_release(ctx)
+
+
 def _drop_privileges():
     os.setgroups([])
     os.setgid(RUNNER_GID)
     os.setuid(RUNNER_UID)
+    _deny_network_sockets()
 
 
 def _rm_rf(path) -> None:

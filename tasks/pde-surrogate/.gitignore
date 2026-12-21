@@ -1,11 +1,7 @@
-submission/
-research/
-data-cache/
-*.hdf5
+__pycache__/
+.pytest_cache/
+*.py[cod]
 *.h5
 *.pt
-*.pth
-*.ckpt
-*.safetensors
 *.npy
 *.npz

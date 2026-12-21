@@ -1,61 +1,59 @@
-# Prepare the PDE Surrogate data
+# Data preparation
 
-Prepare separate directories for the agent and verifier on a host with network access. The agent
-mounts only training and validation data. The verifier reads the held-out files from its own
-read-only mount.
+Use Python 3.12, curl and an operator data root outside the checkout. Allow disk space for the public source cache, the training-only view and staged evaluation arrays. Keep the source cache and all evaluation roots under operator control.
 
-## Prepare data with the runner
-
-From the repository root, with the [runner configured](../../../../EVALUATING.md):
+From `tasks/pde-surrogate`:
 
 ```bash
-data_root=/data/pde-surrogate
-runner/prepare.sh pde-surrogate "$data_root"
+export DATA=/absolute/path/to/pde-surrogate
+mkdir -p "$DATA"
+python3.12 -m venv "$DATA/venv"
+source "$DATA/venv/bin/activate"
+python -m pip install -r environment/data/requirements.txt
+python environment/data/materialize.py "$DATA" --workers 8
 ```
 
-The runner fetches the derived release into `agent` and `verifier` under `data_root` and writes
-the default data env file. That release contains the split heads and tails. Complete the agent
-directory with the upstream files referenced by the training and validation pools. Materialize the
-verifier's complete held-out view directly from upstream into a separate directory, so the
-materializer can verify the original upstream checksums.
+The materializer downloads source files at their checksum-pinned revisions, verifies the original simulation trajectories, and processes the four experimental sources. An existing verified public source cache can be supplied with `--cache`. For reuse via `--measurements`, put `fisher-csv.zip`, `ntnu-processed.zip`, and the two OSF `UVexp_Re*.mat` source files at the measurement root. The FRAP range downloader creates `frap/cheng-frap-samples` with the selected TIFF members. Measurement sources and processed role manifests are checked against the [evaluation lock](evaluation.lock.json).
 
-Run the following with a Python environment that has `huggingface-hub==0.36.2` and `h5py==3.16.0`:
+| View | Location under `$DATA` | Access |
+| --- | --- | --- |
+| Simulation training | `agent` | Read-only agent mount |
+| Hybrid validation | `validation` | Validation broker |
+| Hybrid test | `verifier` | Held-out verifier |
+| Canonical long-rollout simulation cases | `test_long` | Operator analysis |
+| Feedback | `feedback/inbox` and `feedback/responses` | Agent mailbox and broker |
+| Runner settings | `runner.env` | Runner configuration |
+
+The training view clips the canonical trajectory ranges in source files that also hold evaluation trajectories. Evaluation stages separate input and truth files from each selected case. Reuse the same cached source files on a filesystem supporting hardlinks if you want to avoid duplicating complete training shards.
+
+## Validation broker
+
+From `tasks/pde-surrogate`, build the verifier image and mount only the validation role, the mailbox and a private ledger:
 
 ```bash
-materializer=tasks/pde-surrogate/environment/data/materialize.py
-split=tasks/pde-surrogate/environment/data/split.json
-
-python3 "$materializer" "$data_root/agent" --pools "$split" --sources -
-python3 "$materializer" "$data_root/verifier-upstream" --manifest "$split" --sources -
-
-export DATA_ENV_FILE="$EVAL_ROOT/pde-surrogate-full.env"
-printf 'TASK_DATA_DIR=%s\nTASK_PRIVATE_DIR=%s\n' \
-  "$data_root/agent" "$data_root/verifier-upstream" > "$DATA_ENV_FILE"
-export MOUNT_ROOTS="${MOUNT_ROOTS:-} $data_root"
+docker build -t pde-surrogate-verifier -f tests/Dockerfile .
+mkdir -p "$DATA/ledger"
+docker run --rm --network none --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+  -v "$DATA/validation:/private/data:ro" -v "$DATA/feedback:/queue" -v "$DATA/ledger:/ledger" \
+  pde-surrogate-verifier python /tests/feedback.py --data /private/data --queue /queue --private /ledger
 ```
 
-The agent directory needs both `release-receipt.json` and `materialize-receipt.json`. The
-verifier's upstream directory needs `materialize-receipt.json`. The materializer writes these
-during the two preparation steps. If preparing without the runner, fetch the training heads into
-the agent directory first with `materialize.py DEST --from-release --subtree train`, then run
-the two upstream commands above. Use `--plan` with either upstream command to see which files it
-will download.
+Allocate a fresh mailbox and ledger for each research run. Create `inbox` and `responses` inside the new mailbox and copy the `enabled` file to its `responses` directory. Set `TASK_FEEDBACK_INBOX` and `TASK_FEEDBACK_RESPONSES` in that run's environment file to the respective paths, and mount the same mailbox into the broker.
 
-## Sources and file layout
+## Harbor smoke check
 
-The [Hugging Face release](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate)
-is pinned by [download-source.json](download-source.json). Its `train/` subtree contains the
-training and validation heads of nine corpus files, with normalization statistics computed only
-from those trajectories. Its `eval/` subtree contains the held-out tails. Both subtrees are public
-at the source. Only the training heads go into the agent directory.
+Build a persistence package from the task directory:
 
-The other files come directly from the revisions listed in
-[sources.lock.json](sources.lock.json). The materializer checks the release manifest against the
-pin and its members against their SHA-256 digests. It checks upstream file sizes, available
-SHA-256 digests, and the trajectory counts. You can use `--verify-only` with the upstream
-commands to check an existing download.
+```bash
+python environment/baseline/control.py package persistence "$DATA/persistence"
+```
 
-Each file lands under its source directory, for example `ape2d-full/<name>.hdf5` or
-`well-active_matter/data/train/<name>.hdf5`. The agent's entrypoint checks that any shared
-corpus files in its mount contain only training and validation trajectories. See
-[upstream licenses and attribution](UPSTREAM_LICENSES.md) for usage terms.
+From the repository root, with the Harbor runner image available:
+
+```bash
+mkdir -p "$DATA/harbor"
+GPUS=task EVAL_ROOT="$DATA/harbor" MOUNT_ROOTS="$DATA" DATA_ENV_FILE="$DATA/runner.env" \
+  runner/run_verify.sh pde-persistence pde-surrogate "$DATA/persistence"
+```
+
+The trial evaluates all 750 held-out windows. Keep the verifier report and inference logs in operator custody.
