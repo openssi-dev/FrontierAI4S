@@ -22,7 +22,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+
+# The FP32 decoder requests several 12 GiB buffers. Keep smaller allocations
+# from splitting those blocks. Configure only this CLI, before importing torch.
+if __name__ == "__main__":
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "max_split_size_mb:1024")
 
 from numcodecs import Blosc
 import numpy as np
@@ -52,6 +58,24 @@ def sequences(fasta, row) -> tuple[str, str]:
     raise ValueError(f"unknown edit {row.edit!r}")
 
 
+def _write_query(model, fasta, row, group, device):
+    """Scope the large FP32 embeddings to one query so consecutive pairs never overlap."""
+    pair = sequences(fasta, row)
+    dna = torch.from_numpy(np.stack([AlphaGenomeDataset._one_hot(s) for s in pair])).to(device)
+    base, bins, _ = model.embeddings(dna, sites="splice_sites" in row.families)
+    for family in row.families:
+        if family == "splice_sites":
+            region = slice(START + row.splice_start, START + row.splice_end)
+            values = model.logits(base[:, :, region])
+        else:
+            values = model.dense(bins[:, :, row.dense_bin_start:row.dense_bin_end], family)
+        # float32: one variant's effect is often below float16 resolution (about 0.004 at
+        # asinh values of 4-8), so A and B would round to the same numbers.
+        values = values.float().cpu().numpy()
+        for side, array in zip("ab", values):
+            group.create_dataset(f"{side}/{family}", data=array, compressor=COMPRESSOR)
+
+
 def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | None = None, *, store=None, selection=slice(None)) -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = load_model(checkpoint, device)
@@ -68,21 +92,8 @@ def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | 
     with torch.inference_mode():
         for index in range(len(rows))[selection]:
             row = rows.iloc[index]
-            pair = sequences(fasta, row)
-            dna = torch.from_numpy(np.stack([AlphaGenomeDataset._one_hot(s) for s in pair])).to(device)
-            base, bins, _ = model.embeddings(dna, sites="splice_sites" in row.families)
             group = root.create_group(f"perturbations/p{index:06d}")
-            for family in row.families:
-                if family == "splice_sites":
-                    region = slice(START + row.splice_start, START + row.splice_end)
-                    values = model.logits(base[:, :, region])
-                else:
-                    values = model.dense(bins[:, :, row.dense_bin_start:row.dense_bin_end], family)
-                # float32: one variant's effect is often below float16 resolution (about 0.004 at
-                # asinh values of 4-8), so A and B would round to the same numbers.
-                values = values.float().cpu().numpy()
-                for side, array in zip("ab", values):
-                    group.create_dataset(f"{side}/{family}", data=array, compressor=COMPRESSOR)
+            _write_query(model, fasta, row, group, device)
             print(json.dumps({"event": "perturb", "done": index + 1, "total": len(rows)}), flush=True)
     root.attrs.update({"schema": PERTURBATION_SCHEMA,
                        "perturbation_ids": rows.perturbation_id.astype(str).tolist()})
