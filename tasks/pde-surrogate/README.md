@@ -1,62 +1,116 @@
 # PDE Surrogate
 
-Train one surrogate from scratch to forecast time-dependent fields across fluids, reactions and waves. The model receives four context frames and case metadata. It predicts the requested future frames in the case's observation space. A single submission covers every dataset.
+Solving the equations that govern fluids, reactions and waves can be computationally expensive.
+A fast, accurate surrogate could make it practical to run more simulations across different
+dynamics, grids and boundary conditions.
+
+Train one autoregressive model from scratch from four context frames and physical metadata. The
+same model forecasts across the simulation corpus, three transfer datasets, and measured flow,
+transport and reaction observations.
 
 ## Data
 
-Training uses 10,115 simulation trajectories across 12 PDE families and 19 dataset IDs. Validation and test use the simulation and experimental cases listed below. Counts in the validation and test columns are forecast windows. [Training sources](environment/data/training.lock.json) · [Evaluation split](environment/data/split.json) · [Evaluation provenance](environment/data/evaluation.lock.json)
+| Source | Simulations | License |
+| --- | --- | --- |
+| `thuerey-group/pde-transformer-ape2d-full` | 2D equation corpus | MIT |
+| `pdearena/NavierStokes-2D` | Buoyant Navier-Stokes flow | MIT |
+| `polymathic-ai/active_matter` | Active nematic dynamics from The Well | CC-BY-4.0 |
+| `polymathic-ai/turbulent_radiative_layer_2D` | Radiatively cooling mixing layers from The Well | CC-BY-4.0 |
 
-| PDE family | Simulation train trajectories | Validation windows | Test windows |
-| --- | ---: | ---: | ---: |
-| Burgers | 480 | 20 simulation | 100 simulation |
-| Gray–Scott, eight variants | 648 | 72 simulation | 200 simulation |
-| Kuramoto–Sivashinsky | 540 | 60 simulation | 50 simulation |
-| Swift–Hohenberg | 480 | 20 simulation | 100 simulation |
-| Decaying Turbulence | 540 | 60 simulation | 50 simulation |
-| Navier–Stokes | 5,200 | 200 simulation | 200 simulation |
-| Active Matter | 175 | 24 simulation | 26 simulation |
-| Turbulent Radiative Layer | 72 | 9 simulation | 9 simulation |
-| Diffusion | 480 | 1 experiment | 1 experiment |
-| Fisher–KPP | 480 | 8 experiment | 8 experiment |
-| Kolmogorov Flow | 540 | 4 experiment | 4 experiment |
-| Korteweg–de Vries | 480 | 6 experiment | 2 experiment |
-| **Total** | **10,115** | **484** | **750** |
+The agent gets read-only training and validation pools for all four sources. The held-out test
+trajectories are private to the verifier during a run. The split and source revisions are
+recorded in [split.json](environment/data/split.json) and [sources.lock.json](environment/data/sources.lock.json).
 
-| Experiment | Forecast observation |
-| --- | --- |
-| Diffusion | Relative fluorescence deficit during early recovery of a bleached lipid bilayer. The mask restricts scoring to a 5 µm radius around the measured bleach center. [Cheng et al.](https://zenodo.org/records/7963395) |
-| Fisher–KPP | MDCK cell density in cells/mm² from independent barrier assays. The model predicts the measured density on the 150 × 150 grid. [MDCK dataset](https://zenodo.org/records/10594283) |
-| Kolmogorov Flow | Out-of-plane vorticity in s⁻¹, computed by a centered spatial curl of measured interface velocities on the central 52 × 52 grid. [Schatz laboratory recordings](https://doi.org/10.17605/osf.io/tez6c) |
-| Korteweg–de Vries | Framewise long-wave projection of measured optical elevation in metres, sampled along the flume. There is one observed spatial axis and one elevation channel. [NTNU flume dataset](https://doi.org/10.18710/MRTNPI) |
+| Split | Simulation | Experimental |
+| --- | ---: | ---: |
+| Training trajectories | 10,115 | 0 |
+| Validation windows | 585 | 19 |
+| Test windows | 1,085 | 15 |
+| Long-rollout windows | 270 | 0 |
 
-Each experimental split uses distinct acquisition parents. Experimental observations are reserved for evaluation. The training mount contains only the listed simulation trajectories, and the validation and test mounts belong to separate operator processes.
+The measurement adapters map lipid FRAP to a masked fluorescence deficit for Diffusion,
+MDCK barrier assays to cell density for Fisher–KPP, interface PIV to vorticity for
+Kolmogorov Flow, and the NTNU flume to a one-dimensional optical elevation projection
+for KdV. Validation and test use independent acquisition parents. The
+[experimental lock](environment/data/experiments.lock.json) pins sources and processed roles.
+
+The [pinned Hugging Face release](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate)
+contains the derived files for the split. Use [runner/prepare.sh](../../runner/prepare.sh) and
+follow the [data preparation guide](environment/data/MATERIALIZE.md) to complete both data
+directories from the pinned upstream sources. The [experimental setup](environment/evaluation/EXPERIMENTAL.md) describes the fifth group and evaluation modes.
 
 ## Workspace
 
-- [Starter](environment/baseline/starter/README.md) provides a channel-shared U-Net and a deterministic persistence package for environment checks.
-- [Submission contract](environment/contract.md) specifies the input metadata, output shape and package files. Publish one fixed predictor in `/workspace/submission`.
-- [Validation workflow](environment/evaluation/README.md) provides up to five requests per run for the aggregate validation reward. The operator runs the broker separately.
+- [Starter](environment/baseline/starter/README.md) trains, packages and runs a 30,000-step
+  channel-shared U-Net across all datasets.
+- [CNextU-net](environment/baseline/cnext_unet/README.md) reproduces The Well's strongest published
+  baseline architecture for training from scratch on a transfer dataset within the task budget.
+  The [released-model references](environment/references/released_models.md) and the papers below
+  provide further comparisons. Submissions must use randomly initialized weights.
+- [Development evaluation](environment/evaluation/README.md) builds validation rollouts and uses
+  the same scorer as the verifier.
+- The [submission contract](environment/contract.md) specifies the model package, input and
+  output formats, and inference rules. Publish the package to `/workspace/submission`.
 
 ## Evaluation
 
-The verifier runs `infer.sh` in a separate offline environment. Each channel and forecast lead uses spatial mean squared error divided by unbiased target variance plus `1e-7`. The root of that ratio is capped at 10. Experimental masks restrict the spatial reduction to supported observations. Missing or invalid predictions receive the maximum error for the case.
+The separate verifier runs the submitted `infer.sh` on 1,085 simulation and 15 experimental test windows. It compares
+each predicted frame with the target using variance-normalized root mean square error (VRMSE).
+This scales the error by how much the true field varies across the grid. Missing or invalid
+predictions receive the maximum error.
 
-The verifier averages over channels, leads and cases within each dataset. APE2D, PDEArena, Well Active Matter and Well Turbulent Radiative Layer form four equally weighted groups. Within each group, datasets receive equal weight. The group reward is `(1 − log10(VRMSE)) / 3` with group VRMSE bounded to `[0.01, 10]`. The mean of the four group rewards is the official score. Subset, per-PDE and replay diagnostics are available to the operator.
+The corpus and each transfer dataset form four equally weighted simulation groups. Within a group,
+the verifier averages the per-dataset VRMSE, bounds it to [0.01, 10] and applies
+`(1 − log10(VRMSE)) / 3`. The experimental datasets form a fifth group. Spatial reductions use
+the measurement masks. The combined score is `0.8 × simulation_score + 0.2 × experimental_score`.
+The operator report includes both components and the per-PDE scores.
+
+### Historical simulation-only references
+
+| Reference | Raw simulation reward |
+| --- | ---: |
+| Trivial control (spatial mean of the last frame) | 0.311 |
+| Starting recipe (30k-step channel-shared U-Net) | 0.313 |
+| Frontier reference (PDE-Transformer SC-L + DPOT-Ti + Walrus + CNextU-net) | 0.392 |
+
+These references use the four simulation groups and their published leaderboard anchors.
+
+The archived Astra S001 spatial-mean package scores **0.300022 combined**, with
+0.310539 on simulation and 0.257952 on the measured test windows.
+[Archived submission](https://huggingface.co/datasets/s42chen/sci-run/tree/a19d17d5da5332b869c16af70d775928f8ed559c/tasks/pde-surrogate/pde-surrogate-astra-xhigh-1h100-48h-20261020b/submissions/S001)
 
 ## Running
 
-Set up Harbor with the [repository evaluation guide](../../EVALUATING.md), and follow the [data preparation guide](environment/data/MATERIALIZE.md) to materialize the checksummed dataset views and start the validation broker. From the repository root:
+Set up the runner, agent credentials, and `EVAL_ROOT` using the
+[repository evaluation guide](../../EVALUATING.md). From the repository root, fetch the derived
+release:
 
 ```bash
-GPUS=task DATA_ENV_FILE="$DATA/runner.env" AGENT_KIND=codex HOURS=48 runner/run.sh pde-surrogate
+runner/prepare.sh pde-surrogate /data/pde-surrogate
 ```
 
-The data preparation guide includes a persistence smoke command that covers all 12 families without training.
+Complete the agent and verifier directories and set `DATA_ENV_FILE` as shown in the
+[data preparation guide](environment/data/MATERIALIZE.md). Then run an agent:
+
+```bash
+AGENT_KIND=codex HOURS=48 runner/run.sh pde-surrogate
+```
 
 ## Limitations
 
-The measurements are public and represent specific laboratories, apparatuses and parameter ranges. The evaluation mounts protect targets during a run. Public availability limits conclusions about contamination. The experimental targets represent measured or projected state variables. Optical processing, finite support and apparatus boundary conditions influence their interpretation. The flume target covers a selected long-wave elevation regime.
+The upstream datasets are public. The verifier keeps the held-out trajectories outside the agent
+workspace, and the task rules restrict training and model selection to the designated pools.
+Measurements cover specific apparatuses and parameter ranges. Optical processing, masks and
+observation mappings affect how the measured forecasts should be interpreted.
 
 ## Citation and licenses
 
-The data sources, attributions and redistribution terms are listed in the [data licenses](environment/data/UPSTREAM_LICENSES.md).
+[Upstream licenses and attribution](environment/data/UPSTREAM_LICENSES.md) cover the MIT and
+CC-BY-4.0 data and BSD-3-Clause `the_well` code.
+
+- Holzschuh, Liu, Kohl, Thuerey. PDE-Transformer: Efficient and Versatile Transformers for Physics Simulations. ICML 2025. arXiv:2505.24717.
+- Ohana et al. The Well: a Large-Scale Collection of Diverse Physics Simulations for Machine Learning. NeurIPS 2024 Datasets and Benchmarks. arXiv:2412.00568.
+- Gupta, Brandstetter. Towards Multi-spatiotemporal-scale Generalized PDE Modeling (PDEArena). 2022. arXiv:2209.15616.
+- Hao et al. DPOT: Auto-Regressive Denoising Operator Transformer for Large-Scale PDE Pre-Training. ICML 2024. arXiv:2403.03542.
+- Koehler et al. APEBench: A Benchmark for Autoregressive Neural Emulators of PDEs. NeurIPS 2024 Datasets and Benchmarks.
+- Herde et al. Poseidon: Efficient Foundation Models for PDEs. 2024. McCabe et al. Multiple Physics Pretraining. 2023. Li et al. Fourier Neural Operator. ICLR 2021.

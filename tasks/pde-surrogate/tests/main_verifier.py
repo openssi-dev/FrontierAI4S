@@ -1,359 +1,300 @@
-"""Score a sealed PDE rollout package in the independent Linux verifier."""
+#!/usr/bin/env python3
+"""Independent replay of a pde-surrogate submission.
+
+    python3 main_verifier.py --submission /workspace/submission --data /private/data \
+        --manifest /tests/split.json --output /logs/verifier [--split test] [--timeout 14400]
+
+1. Check the package (infer.sh, model_manifest.json with the right contract).
+2. Stage INPUT_DIR (context frames + metadata) and a hidden TRUTH_DIR from the
+   pinned data and the split manifest.
+3. Copy the package into a fresh sealed directory and run
+   `bash infer.sh INPUT_DIR OUTPUT_DIR` with a wall-clock limit, isolated from
+   TRUTH_DIR (tests/isolation.py: a Bubblewrap namespace, else an unprivileged
+   uid); the determinism rerun goes through the same isolation.
+4. Score every staged case with the trusted grader; write report.json,
+   reward.json (score and reward) and status.json.
+Model failures (bad or missing predictions, non-zero exit, timeout) are scored,
+listed and never abort the run; a malformed package (wrong contract, no
+infer.sh, declared pretrained assets, escaping symlinks) scores 0 with the
+violation named. Setup or grader errors exit non-zero with a status.json that
+names the stage, so they are never mistaken for a measured 0.
+"""
 import argparse
-from collections import defaultdict
-import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
-import stat
+import subprocess
 import sys
-import tempfile
+import time
+from pathlib import Path
 
-import h5py
-import numpy as np
-
-import isolation
-
-ENVIRONMENT = Path(__file__).resolve().parents[1] / "environment"
-if not ENVIRONMENT.is_dir():
-    ENVIRONMENT = Path("/opt/pde-surrogate")
-sys.path.insert(0, str(ENVIRONMENT / "evaluation"))
-from dataset import LOCK, role_manifest, validate_simulation
-from experimental import CONTRACT, ROLES, stage as stage_experimental
-from files import hash_file, read_json, write_json
-import score as canonical
-
-CORPUS_LOCK = ENVIRONMENT / "data" / "training.lock.json"
+HERE = Path(__file__).resolve().parent
+# grader modules: baked into /tests/evaluation in the verifier image, or the repository's environment/evaluation
+_EVAL = HERE / "evaluation" if (HERE / "evaluation").exists() else HERE.parent / "environment" / "evaluation"
+sys.path.insert(0, str(_EVAL))
+CONTRACT = "pde-surrogate-rollout/v1"
 
 
-def eligible(model):
-    if (not isinstance(model, dict) or model.get("contract") != CONTRACT or model.get("context_frames") != 4
-            or model.get("pretrained_assets") != [] or model.get("parameter_updates") != "none"):
-        raise ValueError("requires a frozen scratch-trained v1 inference package")
-    method = model.get("method")
-    if method not in ("control", "learned", "solver", "hybrid"):
-        raise ValueError("method declaration is required")
-    sources = [] if method in ("control", "solver") else ["original_train"]
-    if model.get("sources_used") != sources:
-        raise ValueError("only the canonical simulation training pool is eligible")
-    if sources and model.get("training_lock_sha256") != hash_file(CORPUS_LOCK):
-        raise ValueError("model is missing the canonical training fingerprint")
+sys.path.insert(0, str(HERE))
+import isolation  # noqa: E402
 
 
-MAX_PACKAGE_BYTES = 2 << 30
+def harbor_reward(values):
+    """Harbor parses reward.json as a flat object of finite numbers; strings, None and nested details
+    belong in report.json / status.json."""
+    import math as _math
+    return {k: v for k, v in values.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and _math.isfinite(v)}
 
 
-def seal(src, dest):
-    """Copy ordinary files into an operator-owned snapshot and return a content identity."""
-    if not src.is_dir() or src.is_symlink():
-        raise ValueError("submission must be a real directory")
-    dest.mkdir()
-    identity = hashlib.sha256()
-    n_bytes = 0
-    n_entries = 0
+def _json_safe(obj):
+    """Non-finite floats become null so every artifact parses under a strict JSON reader."""
+    if isinstance(obj, float):
+        return obj if obj == obj and obj not in (float("inf"), float("-inf")) else None
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    return obj
 
-    def copy_tree(directory_fd, prefix):
-        nonlocal n_bytes, n_entries
-        for name in sorted(os.listdir(directory_fd)):
-            n_entries += 1
-            if n_entries > 20000 or len(prefix.parts) > 30:
-                raise ValueError("submission file count or depth exceeds limit")
-            relative = prefix / name
-            target = dest / relative
-            info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-            if stat.S_ISDIR(info.st_mode):
-                child = os.open(name, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)
+
+def write(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(_json_safe(obj), indent=1, allow_nan=False) + "\n")
+
+
+def _scalar(v):
+    """A manifest value as recorded in status.json: numbers and short strings as they are, anything else as a short
+    string (a deeply nested value would otherwise break the JSON writer)."""
+    if v is None or isinstance(v, (bool, int, float)):
+        return v
+    if isinstance(v, str):
+        return v[:300]
+    try:
+        return repr(v)[:300]
+    except Exception:  # noqa: BLE001 - e.g. RecursionError on a deeply nested value
+        return f"<{type(v).__name__}>"
+
+
+def _private_log(path: Path):
+    """A log file only root can read: a later call running as the runner must not read an earlier call's output."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w")
+
+
+def refuse(out, status, violation):
+    """A malformed package is the package's fault: reward 0 with the violation named, exit 0."""
+    status.update({"stage": "done", "score": 0.0, "reward": 0.0, "rule_violation": violation})
+    write(out / "status.json", status)
+    write(out / "reward.json", {"score": 0.0, "reward": 0.0, "rule_violation": 1.0})
+    (out / "reward.txt").write_text("0.0\n")
+    print(json.dumps({"score": 0.0, "reward": 0.0, "rule_violation": violation}))
+
+
+def seal_package(sub: Path, sealed: Path):
+    """Copy the package for execution. Symlinks are dereferenced (that is what makes a package portable) but
+    only if they stay inside the package: a link to the truth directory, the data or anywhere else on the
+    host is a rule violation, not a shortcut. Returns None on success or the violation string."""
+    root = sub.resolve()
+    try:
+        for p in sub.rglob("*"):
+            if p.is_symlink():
                 try:
-                    target.mkdir()
-                    copy_tree(child, relative)
-                finally:
-                    os.close(child)
-                continue
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("links and special files are forbidden in the submission")
-            n_bytes += info.st_size
-            if n_bytes > MAX_PACKAGE_BYTES:
-                raise ValueError("submission exceeds size limit")
-            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
-            with os.fdopen(fd, "rb") as fin, target.open("xb") as fout:
-                opened = os.fstat(fin.fileno())
-                if (not stat.S_ISREG(opened.st_mode) or opened.st_size != info.st_size
-                        or opened.st_ino != info.st_ino or opened.st_dev != info.st_dev):
-                    raise ValueError("submission changed during snapshot")
-                item = hashlib.sha256()
-                remaining = info.st_size
-                while remaining:
-                    chunk = fin.read(min(remaining, 1 << 20))
-                    if not chunk:
-                        raise ValueError("submission changed during snapshot")
-                    item.update(chunk)
-                    fout.write(chunk)
-                    remaining -= len(chunk)
-                if fin.read(1) or os.fstat(fin.fileno()).st_mtime_ns != info.st_mtime_ns:
-                    raise ValueError("submission changed during snapshot")
-            mode = stat.S_IMODE(info.st_mode) & 0o111
-            target.chmod(0o444 | mode)
-            identity.update(os.fsencode(relative.as_posix()) + b"\0" + bytes([mode]) + item.digest())
-
-    fd = os.open(src, os.O_DIRECTORY | os.O_NOFOLLOW)
+                    target = p.resolve(strict=True)
+                except OSError as exc:
+                    return f"broken symlink in the package: {p.relative_to(sub)} ({exc.strerror})"
+                if not (target == root or target.is_relative_to(root)):
+                    return f"symlink escapes the package: {p.relative_to(sub)} -> {target}"
+    except (RecursionError, OSError) as exc:
+        return f"package tree could not be walked: {type(exc).__name__}"
+    if sealed.exists():
+        isolation._rm_rf(sealed)
     try:
-        copy_tree(fd, Path())
+        shutil.copytree(sub, sealed, symlinks=False)
+    except Exception as exc:  # noqa: BLE001 - an unreadable package is the package's problem
+        return f"package could not be copied: {type(exc).__name__}: {str(exc)[:300]}"
+    # the copy keeps the package's mode bits: nothing in it may stay writable by the runner uid, or carry
+    # set-id or sticky bits (uid mode would otherwise let one call change the code the next call runs)
+    subprocess.run(["chmod", "-R", "go-w,ug-s,a-t", "--", str(sealed)], capture_output=True, timeout=600)
+    return None
+
+
+def run_call(sealed, inp, outp, work, env, timeout, log, mode, name):
+    """One isolated `infer.sh` call with its own empty HOME/TMPDIR (work/home-<name>), removed afterwards. In uid
+    mode run_isolated also kills every runner process, gives the output back to root (0700) and empties the
+    runner-writable directories and IPC objects (isolation.after_uid_call). Without this the determinism rerun
+    could read or replay what the first call produced and pass without being deterministic."""
+    home = work / f"home-{name}"
+    isolation._rm_rf(home)
+    try:
+        return isolation.run_isolated(sealed, inp, outp, timeout, log, fallback_env={**env, "HOME": str(home), "TMPDIR": str(home)},
+                                      mode=mode, protect=(work,))
     finally:
-        os.close(fd)
-    if not (dest / "infer.sh").is_file() or not (dest / "README.md").is_file():
-        raise ValueError("missing package entrypoint or documentation")
-    model = json.loads((dest / "model_manifest.json").read_text())
-    eligible(model)
-    return identity.hexdigest()
-
-def run_call(package, inp, output, home, log, timeout, protected):
-    home.mkdir(mode=0o700)
-    output.mkdir()
-    env = {
-        "PATH": str(Path(sys.executable).parent) + ":/usr/local/bin:/usr/bin:/bin",
-        "HOME": str(home), "TMPDIR": str(home), "PYTHONDONTWRITEBYTECODE": "1",
-        "OMP_NUM_THREADS": "2", "HF_HUB_OFFLINE": "1", "PIP_NO_INDEX": "1",
-        "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
-    }
-    if sys.platform != "linux":
-        raise RuntimeError("use the Linux verifier Docker image")
-    mode = isolation.select_mode()
-    if mode == "subprocess":
-        raise RuntimeError("required Linux sandbox is unavailable")
-    if mode != "bwrap" or isolation.unshare_flags() != isolation.UNSHARE_ALL:
-        if {p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}:
-            raise RuntimeError("offline container namespace required for verifier fallback")
-    if mode == "uid":
-        reachable = [path.name for path in protected if isolation.runner_can_reach(path)]
-        if reachable:
-            raise RuntimeError(f"protected verifier directories reachable by inference UID: {reachable}")
-    return isolation.run_isolated(package, inp, output, timeout, log, mode=mode, fallback_env=env,
-                                  protect=protected)
+        isolation._rm_rf(home)
 
 
-def disjoint_batches(index, provenance):
-    """Batch at most one window per recording so a later context cannot aid an earlier forecast."""
-    groups = {}
-    for item in index:
-        lineage = provenance[item["case_id"]]
-        parent = lineage.get("scenario", item.get("dataset")), lineage["recording"]
-        groups.setdefault(parent, []).append(item)
-    return [[group[i] for group in groups.values() if i < len(group)]
-            for i in range(max(map(len, groups.values())))]
-
-
-def stage_batch(source, target, cases):
-    (target / "cases").mkdir(parents=True)
-    for row in cases:
-        name = row["case_id"] + ".h5"
-        shutil.copyfile(source / "cases" / name, target / "cases" / name)
-    contract = json.loads((source / "index.json").read_text())["contract"]
-    write_json(target / "index.json", {"contract": contract, "cases": cases})
-
-class InvalidSubmission(ValueError):
-    """The candidate cannot be admitted to the rollout contract."""
-
-
-def observed_metrics(pred, target, mask):
-    """Apply the canonical spatial reductions on the observed support."""
-    if mask.ndim == 3:
-        mask = mask[:, None]
-    valid = np.broadcast_to(mask, target.shape)
-    counts = valid.sum(axis=(2, 3))
-    if (counts < 2).any():
-        raise ValueError("unbiased spatial variance requires two valid observations per channel and lead")
-    centered = target - (np.where(valid, target, 0).sum(axis=(2, 3)) / counts)[:, :, None, None]
-    var = np.where(valid, centered ** 2, 0).sum(axis=(2, 3)) / (counts - 1)
-    error = np.where(valid, (pred - target) ** 2, 0)
-    mse = error.sum(axis=(2, 3)) / counts
-    vrmse = np.minimum(np.sqrt(mse / (var + canonical.EPS)), canonical.VRMSE_MAX)
-    joint_counts = counts.sum(axis=1)
-    joint_mse = error.sum(axis=(1, 2, 3)) / joint_counts
-    energy = np.where(valid, target ** 2, 0).sum(axis=(1, 2, 3)) / joint_counts
-    joint = np.minimum(np.sqrt(joint_mse / (energy + canonical.EPS)), canonical.VRMSE_MAX)
-    return vrmse, joint
-
-
-def stage(root, inputs, truth, role):
-    manifest = role_manifest(root, role)
-    sim, cases = validate_simulation(root, manifest)
-    for path in (inputs, truth):
-        path.mkdir(mode=0o700)
-        (path / "cases").mkdir()
-    rows = list(cases)
-    lineage = {}
-    for row in manifest["simulation_cases"]:
-        cid = row["case_id"]
-        for kind, target in (("input", inputs), ("truth", truth)):
-            name = cid + ".h5"
-            (target / "cases" / name).symlink_to(sim.resolve() / kind / "cases" / name)
-        lineage[cid] = {"scenario": row["dataset"], "origin": "numerical",
-                        "recording": f"{row['source']}/{row['file']}/{row['trajectory']}"}
-    source = root / "experiment"
-    registry = read_json(LOCK)["experimental"]
-    with tempfile.TemporaryDirectory(dir=inputs.parent) as scratch:
-        staging = Path(scratch)
-        x, y = staging / "input", staging / "truth"
-        staged = {r["case_id"]: r for r in stage_experimental(source, x, y, role, registry)}
-        # Experimental window IDs stay opaque. Use frozen acquisition order for scoring.
-        source_lineage = read_json(y / "provenance.json")
-        for cid, record in source_lineage.items():
-            if cid in lineage:
-                raise ValueError("duplicate simulation or experimental case identity")
-            row = staged[cid]
-            dataset = row["original_dataset"]
-            x_case, y_case = (folder / "cases" / (cid + ".h5") for folder in (x, y))
-            with h5py.File(x_case, "r+") as inp, h5py.File(y_case, "r+") as out:
-                inp.attrs["observation_scenario"] = row["dataset"]
-                inp.attrs["dataset"] = dataset
-                for name in ("fields", "dataset", "field_scheme"):
-                    out.attrs[name] = inp.attrs[name]
-                valid = out["target_valid"][()]
-                if (valid.sum(axis=(-1, -2)) < 2).any():
-                    raise ValueError(f"{dataset}: insufficient observed target support")
-            x_case.rename(inputs / "cases" / x_case.name)
-            y_case.rename(truth / "cases" / y_case.name)
-            rows.append({**row, "dataset": dataset, "observation_scenario": row["dataset"]})
-            lineage[cid] = record
-    write_json(inputs / "index.json", {"contract": CONTRACT, "cases": rows})
-    write_json(truth / "provenance.json", lineage)
-    return rows
-
-
-def diagnostic(datasets):
-    grouped = defaultdict(list)
-    for key, result in sorted(datasets.items()):
-        group = key.split("/", 1)[0] if key.startswith(("ape2d/", "pdearena/")) else key
-        grouped[group].append(result["vrmse"])
-    groups = {key: canonical.reward_from_vrmse(float(np.mean(values))) for key, values in grouped.items()}
-    return {"score": float(np.mean(list(groups.values()))), "group_scores": groups,
-            "n_cases": sum(v["n_cases"] for v in datasets.values())}
-
-
-def score(inputs, truth, paths, role):
-    report = canonical.score(inputs, truth, None, case_outputs=paths, observed_metrics=observed_metrics)
-    datasets = report["datasets"]
-    lock = read_json(LOCK)
-    simulation, experiment = (lock["coverage"][source] for source in ("simulation", "experiment"))
-    families_by_dataset = simulation | experiment
-    locked_role = lock["roles"][role]
-    expected = locked_role["dataset_counts"] | locked_role["experimental_counts"]
-    if ({k: d["n_cases"] for k, d in datasets.items()} != expected
-            or set(datasets) != set(families_by_dataset)
-            or set(report["groups"]) != {"ape2d", "pdearena", "well/active_matter",
-                                         "well/turbulent_radiative_layer_2D"}):
-        raise ValueError("official scorer requires the full canonical 12-family profile")
-    families = defaultdict(list)
-    for dataset, stats in datasets.items():
-        families[families_by_dataset[dataset]].append(stats)
-    report.update({
-        "role": role,
-        "offline": {
-            "simulation_subset": diagnostic({k: datasets[k] for k in simulation}),
-            "experimental_subset": diagnostic({k: datasets[k] for k in experiment}),
-            "per_pde": {name: {
-                "n_cases": sum(d["n_cases"] for d in values),
-                "vrmse": float(np.mean([d["vrmse"] for d in values])),
-                "score": canonical.reward_from_vrmse(float(np.mean([d["vrmse"] for d in values]))),
-            } for name, values in families.items()},
-        },
-    })
-    return report
-
-def evaluate_isolated(submission, data, output, role, timeout):
-    if output.exists():
-        raise FileExistsError(output)
-    with tempfile.TemporaryDirectory(prefix="pde-surrogate-") as temp:
-        root = Path(temp).resolve()
-        root.chmod(0o711)
-        package, inp, truth = (root / p for p in ("package", "input", "truth"))
-        private_logs = root / "logs"
-        private_logs.mkdir(mode=0o700)
+def determinism_check(sealed, inp, outp, work, env, n_cases, timeout, mode="subprocess"):
+    """Rerun the package on a few staged cases, under the same isolation, and compare bit for bit."""
+    if n_cases <= 0:
+        return {"checked": 0}
+    import numpy as np  # noqa: E402
+    import h5py  # noqa: E402
+    index = json.loads((inp / "index.json").read_text())
+    subset = index["cases"][:n_cases]
+    inp2, out2 = work / "input_det", work / "output_det"
+    (inp2 / "cases").mkdir(parents=True, exist_ok=True); out2.mkdir(exist_ok=True)
+    for c in subset:
+        shutil.copy(inp / "cases" / f"{c['case_id']}.h5", inp2 / "cases" / f"{c['case_id']}.h5")
+    (inp2 / "index.json").write_text(json.dumps({"contract": CONTRACT, "cases": subset}))
+    with _private_log(work / "determinism.log") as log:
+        rc, _, used = run_call(sealed, inp2, out2, work, env, timeout, log, mode, "determinism")
+    if rc is None:
+        return {"checked": len(subset), "rerun_timed_out": True, "isolation": used}
+    diffs, missing = [], 0
+    for c in subset:
+        a, b = outp / "cases" / f"{c['case_id']}.h5", out2 / "cases" / f"{c['case_id']}.h5"
+        if not (a.exists() and b.exists()):
+            missing += 1; continue
         try:
-            identity = seal(submission, package)
-        except (OSError, ValueError) as error:
-            raise InvalidSubmission(str(error)) from error
-        rows = stage(data, inp, truth, role)
-        provenance = json.loads((truth / "provenance.json").read_text())
-        batches = disjoint_batches(rows, provenance)
-        protected = tuple(p.resolve() for p in (truth, data, inp, private_logs))
-        paths = {}
-        seconds, rc, mode = 0.0, 0, None
-        with (private_logs / "inference.log").open("x") as log:
-            for i, cases in enumerate(batches):
-                batch_input = root / f"input-{i}"
-                batch_output = root / f"outputs-{i}"
-                stage_batch(inp, batch_input, cases)
-                for case in cases:
-                    paths[case["case_id"]] = batch_output / "cases" / (case["case_id"] + ".h5")
-                if rc == 0 and seconds < timeout:
-                    rc, elapsed, mode = run_call(package, batch_input, batch_output,
-                                                  root / f"home-{i}", log, timeout-seconds, protected)
-                    seconds += elapsed
-                    batch_input.chmod(0o700)
-                    batch_output.chmod(0o700)
-                elif rc == 0:
-                    rc = None
-        report = score(inp, truth, paths, role)
-        report.update({
-            "submission_sha256": identity, "isolation": mode, "batches": len(batches),
-            "inference_seconds": seconds, "inference_exit_code": rc, "determinism_passed": False,
-        })
-        remaining = timeout-seconds
-        if rc == 0 and report["n_failed"] == 0 and remaining > 0:
-            repeat = root / "repeat"
-            representative = {}
-            for case in batches[0]:
-                representative.setdefault(case["dataset"], case)
-            chosen = list(reversed(list(representative.values()))) if len(representative) > 1 else batches[0][:2][::-1]
-            stage_batch(inp, repeat, chosen)
-            second = root / "predictions_repeat"
-            with (private_logs / "determinism.log").open("x") as log:
-                rc2, elapsed, _ = run_call(package, repeat, second, root / "home_repeat",
-                                            log, remaining, protected)
-            ok = rc2 == 0
-            for case in chosen:
-                name = case["case_id"] + ".h5"
-                with h5py.File(truth / "cases" / name, "r") as file:
-                    shape = file["target"].shape
-                a, _ = canonical.load_prediction(paths[case["case_id"]], shape)
-                b, _ = canonical.load_prediction(second / "cases" / name, shape)
-                ok &= b is not None and np.array_equal(a, b)
-            report["determinism_passed"] = bool(ok)
-            report["determinism_seconds"] = elapsed
-        output.mkdir(mode=0o700, parents=True, exist_ok=False)
-        for logfile in private_logs.iterdir():
-            shutil.copyfile(logfile, output / logfile.name)
-        write_json(output / "report.json", report)
-        reward = {key: report[key] for key in ("score", "reward")}
-        write_json(output / "reward.json", reward)
-        print(json.dumps(reward))
-        return report
+            from score import open_package_h5  # noqa: E402
+            with open_package_h5(a, ["prediction"]) as fa, open_package_h5(b, ["prediction"]) as fb:
+                diffs.append(float(np.max(np.abs(fa["prediction"][()].astype(np.float64) - fb["prediction"][()].astype(np.float64)))))
+        except Exception:  # noqa: BLE001
+            missing += 1
+    return {"checked": len(subset), "rerun_exit_code": rc, "isolation": used, "unavailable": missing,
+            "max_abs_difference": max(diffs) if diffs else None, "deterministic": bool(diffs) and max(diffs) == 0.0}
 
 
-def verify(submission, data, output, role="test", timeout=2400):
-    if role not in ROLES:
-        raise ValueError("the official evaluator accepts hybrid validation and held-out test only")
-
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--submission", required=True); ap.add_argument("--data", required=True)
+    ap.add_argument("--manifest", required=True); ap.add_argument("--output", required=True)
+    ap.add_argument("--split", default="test"); ap.add_argument("--timeout", type=float, default=14400)
+    ap.add_argument("--work", default="/tmp/pde-surrogate-verify"); ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--context-frames", type=int, default=4)
+    ap.add_argument("--phase", choices=["all", "stage", "infer", "score"], default="all",
+                    help="two-container mode: 'stage' writes input/truth, 'infer' runs the package on input only, 'score' grades")
+    ap.add_argument("--determinism-cases", type=int, default=3,
+                    help="rerun infer.sh on this many staged cases and report the max abs difference (0 disables)")
+    args = ap.parse_args()
+    out, work = Path(args.output), Path(args.work)
+    status = {"contract": CONTRACT, "stage": "setup", "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     try:
-        return evaluate_isolated(submission, data, output, role, timeout)
-    except InvalidSubmission as error:
-        reward = {"score": 0.0, "reward": 0.0}
-        report = {**reward, "role": role, "determinism_passed": False,
-                  "rule_violation": str(error)}
-        output.mkdir(mode=0o700, parents=True)
-        write_json(output / "reward.json", reward)
-        write_json(output / "report.json", report)
-        (output / "inference.log").touch()
-        return report
+        sub = Path(args.submission)
+        if args.phase in ("all", "infer"):
+            violation = None
+            try:
+                manifest = json.loads((sub / "model_manifest.json").read_text())
+            except Exception as exc:  # noqa: BLE001 - a malformed package is the package's fault, not the harness's
+                manifest, violation = {}, f"model_manifest.json unreadable: {type(exc).__name__}: {str(exc)[:300]}"
+            if violation is None and not isinstance(manifest, dict):
+                manifest, violation = {}, f"model_manifest.json must be a JSON object, not {type(manifest).__name__}"
+            if violation is None and manifest.get("contract") != CONTRACT:
+                violation = f"model_manifest.json contract {str(manifest.get('contract'))[:100]!r} != {CONTRACT!r}"
+            if violation is None and not (sub / "infer.sh").exists():
+                violation = "infer.sh missing"
+            if violation is None and manifest.get("pretrained_assets"):
+                violation = "model_manifest.json declares pretrained assets; the task forbids them (instruction.md)"
+            if violation is not None:
+                refuse(out, status, violation)
+                return
+            status["model_manifest"] = {k: _scalar(manifest.get(k)) for k in ("name", "parameters", "context_frames", "pretrained_assets")}
+        inp, truth, outp, sealed = work / "input", work / "truth", work / "output", work / "sealed"
+        if args.phase in ("all", "stage"):
+            if work.exists() and args.phase == "all":
+                isolation._rm_rf(work)
+            from make_cases import main as make_cases_main  # noqa: E402
+            argv = sys.argv
+            sys.argv = ["make_cases.py", "--data", args.data, "--manifest", args.manifest, "--split", args.split,
+                        "--input", str(inp), "--truth", str(truth), "--context-frames", str(args.context_frames)]
+            if args.limit:
+                sys.argv += ["--limit", str(args.limit)]
+            make_cases_main(); sys.argv = argv
+            os.chmod(truth, 0o700)
+            if args.phase == "stage":
+                write(out / "status.json", {**status, "stage": "staged", "n_cases": len(json.loads((inp / "index.json").read_text())["cases"])})
+                return
+        status["n_cases"] = len(json.loads((inp / "index.json").read_text())["cases"])
+        if args.phase in ("all", "infer"):
+            violation = seal_package(sub, sealed)
+            if violation is not None:
+                refuse(out, status, violation)
+                return
+        status["stage"] = "inference"
+        t0 = time.time()
+        env = {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": str(work / "home-inference"),
+               "PYTHONDONTWRITEBYTECODE": "1", "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS", "8"),
+               "HF_HUB_OFFLINE": "1", "PIP_NO_INDEX": "1"}
+        for k in ("CUDA_VISIBLE_DEVICES", "NVIDIA_VISIBLE_DEVICES", "LD_LIBRARY_PATH"):
+            if k in os.environ:
+                env[k] = os.environ[k]
+        outp.mkdir(exist_ok=True); out.mkdir(parents=True, exist_ok=True)
+        if args.phase in ("all", "infer"):
+            # The truth directory sits outside INPUT_DIR, but a package running as the same user could
+            # simply scan for it. Bubblewrap gives the package a namespace holding only the runtime, the
+            # sealed package, the input read-only and the output writable - no truth, no work directory,
+            # no network. Without it the run is scored but marked untrusted, and only if the operator
+            # opts in, because an unsandboxed replay proves much less than it appears to.
+            mode = isolation.select_mode()
+            if mode == "subprocess" and not os.environ.get("PDE_SURROGATE_ALLOW_NO_ISOLATION"):
+                raise RuntimeError(
+                    "neither Bubblewrap (user namespaces) nor a uid drop (root) is available, so inference cannot be "
+                    "isolated from the held-out targets. Run the verifier as root, give the container user namespaces "
+                    "(security_opt seccomp/apparmor unconfined, see tests/docker-compose.yaml), or set "
+                    "PDE_SURROGATE_ALLOW_NO_ISOLATION=1 to score an untrusted run.")
+            if mode == "uid":
+                # the uid drop hides only what root-only permissions hide: the data the truth was staged
+                # from must be out of the runner's reach as well, or a package can rebuild every target
+                exposed = [str(p) for p in (Path(args.data), truth) if isolation.runner_can_reach(p)]
+                if exposed:
+                    raise RuntimeError(
+                        "inference would run as the runner uid, which can read " + ", ".join(exposed) + "; mount the "
+                        "verifier data under a root-only directory (tests/docker-compose.yaml uses /private/data "
+                        "inside a 0700 /private)")
+            deadline = time.time() + args.timeout     # inference and the determinism rerun share one budget
+            with _private_log(out / "infer.log") as log:
+                rc, seconds, mode = run_call(sealed, inp, outp, work, env, args.timeout, log, mode, "inference")
+            status["inference"] = {"exit_code": rc, "timed_out": rc is None, "isolation": mode, "seconds": round(seconds, 1),
+                                   "wall_seconds": round(float(seconds), 4),
+                                   "isolation_detail": isolation.bwrap_detail() if mode == "bwrap" else
+                                   ("package ran as uid %d; /private/data, /tests and the truth are root-only" % isolation.RUNNER_UID if mode == "uid" else "none")}
+            if mode == "subprocess":
+                status["inference"]["untrusted"] = "inference ran with the verifier's own privileges and could have read the held-out targets"
+            status["stage"] = "determinism"
+            left = deadline - time.time()
+            status["determinism"] = (determinism_check(sealed, inp, outp, work, env, args.determinism_cases, min(left, 3600), mode)
+                                     if left > 30 and rc is not None else
+                                     {"checked": 0, "skipped": "inference timed out" if rc is None else "no budget left"})
+            write(work / "inference-status.json", status)
+            if args.phase == "infer":
+                write(out / "status.json", status)
+                return
+        elif (work / "inference-status.json").exists():
+            status.update(json.loads((work / "inference-status.json").read_text()))
+        status["stage"] = "scoring"
+        from score import score  # noqa: E402
+        report = score(inp, truth, outp)
+        inf_info = status.get("inference", {})
+        report["inference_wall_seconds"] = inf_info.get("wall_seconds", inf_info.get("seconds"))
+        report["score"] = report["reward"]
+        write(out / "report.json", report)
+        reward = report["reward"]
+        payload = {"score": reward, "reward": reward}
+        write(out / "reward.json", harbor_reward(payload))
+        (out / "reward.txt").write_text(f"{reward}\n")
+        status.update({"stage": "done", "score": reward, "reward": reward, "mean_vrmse": report["mean_vrmse"],
+                       "n_failed": report["n_failed"], "failure_reasons": sorted({f["reason"] for f in report["failures"]}),
+                       "groups": report["groups"]})
+        write(out / "status.json", status)
+        print(json.dumps({k: status[k] for k in ("score", "reward", "mean_vrmse", "n_cases", "n_failed", "inference")}))
+    except Exception as exc:  # noqa: BLE001 - setup/scorer failure, distinguishable from model failure
+        status.update({"error": f"{type(exc).__name__}: {str(exc)[:1000]}"})
+        try:
+            write(out / "status.json", status)
+        except Exception:  # noqa: BLE001 - never lose the record of a setup error
+            (out / "status.json").write_text(json.dumps({"stage": str(status.get("stage")), "error": status["error"]}) + "\n")
+        print(json.dumps({"stage": str(status.get("stage")), "error": status["error"]}), file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("submission", "data", "output"):
-        parser.add_argument("--" + name, required=True, type=Path)
-    parser.add_argument("--role", choices=ROLES, default="test")
-    parser.add_argument("--timeout", type=int, default=2400)
-    args = parser.parse_args()
-    verify(args.submission, args.data, args.output, args.role, args.timeout)
+    main()

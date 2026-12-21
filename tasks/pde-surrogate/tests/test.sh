@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
+# Harbor verification entry point. Data are bound read-only at /private/data (a root-only directory,
+# so a package running as the runner uid cannot regenerate the truth from it), the submission at
+# /workspace/submission; the split manifests are baked into /tests. PDE_SURROGATE_SPLIT_MANIFEST
+# selects /tests/split_smoke.json for a plumbing run on the reduced release.
 set -euo pipefail
-umask 077
-folder=$(mktemp -d /logs/verifier/.pde-XXXXXX)
-trap 'rm -rf "$folder"' EXIT
-python3 /tests/main_verifier.py --submission /workspace/submission --data /private/data \
-  --output "$folder/scored" --timeout "${PDE_VERIFY_TIMEOUT:-2400}"
-cp "$folder/scored/"{reward,report}.json /logs/verifier/
-cp "$folder/scored/inference.log" /logs/verifier/
+mode=${PDE_EVALUATION_MODE:-auto}
+data=${PDE_SURROGATE_VERIFIER_DATA:-/private/data}
+experiment=$data/experimental/test
+if [[ $mode == auto ]]; then
+  if [[ -f $experiment/manifest.json ]]; then mode=combined; else mode=simulation; fi
+fi
+exec python3 /tests/evaluate.py --mode "$mode" --submission /workspace/submission \
+  --simulation-data "$data" --experiment "$experiment" \
+  --manifest "${PDE_SURROGATE_SPLIT_MANIFEST:-/tests/split.json}" --output /logs/verifier \
+  --timeout "${PDE_SURROGATE_INFERENCE_TIMEOUT_SECONDS:-14400}"

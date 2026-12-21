@@ -8,13 +8,14 @@ RUN_DIR is what train.py wrote; SUBMISSION_DIR receives the package the contract
 staging directory next to SUBMISSION_DIR and swapped in with one rename, so a reader of SUBMISSION_DIR
 never sees a half-written package.
 """
-import errno
 import json
 import os
 import shutil
 import sys
-import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from publication import publish, training_declaration
 
 if sys.argv[1:2] in (["-h"], ["--help"]):        # --help is a question, not an error
     print(__doc__)
@@ -39,24 +40,12 @@ n_params = sum(v.numel() for v in torch.load(run / "weights.pt", map_location="c
     "contract": "pde-surrogate-rollout/v1", "name": "channel-shared-unet-starter",
     "description": "Channel-shared residual U-Net, 4 context frames -> next frame, autoregressive rollout",
     "parameters": n_params, "context_frames": cfg["context"],
-    "sources_used": [f"training pools of {cfg.get('manifest', 'the split manifest')}: {', '.join(trained_on)}"]
-                    + ([f"pools absent at training time: {', '.join(cfg['missing_pools'])}"] if cfg.get("missing_pools") else []),
+    **training_declaration(),
     "selection": "last checkpoint; the starter has no validation loop and selects nothing",
     "pretrained_assets": []}, indent=1))
 (sub / "README.md").write_text("# Starter submission\n\nChannel-shared U-Net trained by `environment/baseline/starter/train.py` "
                                f"on {len(trained_on)} datasets ({', '.join(trained_on)}); see config.json for the run "
                                "configuration. Model selection: none, the last checkpoint is shipped. "
                                "`bash infer.sh INPUT_DIR OUTPUT_DIR`.\n")
-old = final.parent / f".{final.name}.old-{int(time.time())}"
-if final.exists():
-    try:
-        os.replace(final, old)
-    except OSError as error:
-        # A directory from a lower image layer cannot be renamed on overlayfs (EXDEV): move its
-        # contents aside instead; the swap below is still a single rename.
-        if error.errno != errno.EXDEV:
-            raise
-        shutil.copytree(final, old, symlinks=True); shutil.rmtree(final)
-os.replace(sub, final)
-shutil.rmtree(old, ignore_errors=True)
+publish(sub, final)
 print(f"published {final} ({n_params} parameters)")

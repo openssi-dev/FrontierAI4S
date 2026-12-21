@@ -40,7 +40,7 @@ def test_frap_uses_only_prebleach_and_same_frame_gain_for_context():
 
 
 def test_frap_rejects_changed_acquisition_bytes(tmp_path):
-    profile = read_json(DATA / "evaluation.lock.json")["experimental"][SCENARIO]
+    profile = read_json(DATA / "experiments.lock.json")["experimental"][SCENARIO]
     for kind in ("before", "after"):
         (tmp_path / f"B4_{kind}.tif").write_bytes(b"substitute frame")
     with pytest.raises(ValueError, match="source checksums differ"):

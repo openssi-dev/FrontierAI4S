@@ -1,146 +1,183 @@
-"""Check corpus membership, observation scoring and isolation of feedback."""
-from collections import Counter
-import math
+"""Data-free checks of the grader, the contract and the split manifest.  Run: python3 -m pytest tests/ -q"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
 import h5py
 import numpy as np
 import pytest
 
-import feedback
-import main_verifier
-import score
-from dataset import LOCK, role_manifest
-from files import hash_file, read_json, write_json
-from prepare_evaluation import simulation_plans
+HERE = Path(__file__).resolve().parent
+TASK = HERE.parent
+sys.path.insert(0, str(TASK / "environment" / "evaluation"))
+import score as S  # noqa: E402
 
 
-def test_corpus_and_simulation_splits():
-    lock = read_json(LOCK)
-    training = LOCK.with_name("training.lock.json")
-    assert hash_file(training) == lock["training"]["sha256"]
-    sources = read_json(training)["files"]
-    assert len(sources) == 122
-    assert len({item["dataset"] for item in sources}) == 19
-    assert sum(item["trajectories"][1] - item["trajectories"][0] for item in sources) == 10115
-    assert len(set((lock["coverage"]["simulation"] | lock["coverage"]["experiment"]).values())) == 12
-    plans, files = simulation_plans(lock)
-    assert len(files) == 89
-    for role, num, exp in (("validation", 465, 19), ("test", 735, 15), ("test_long", 220, 0)):
-        assert len(plans[role]) == num
-        info = lock["roles"][role]
-        assert Counter(row["dataset"] for row in plans[role]) == info["dataset_counts"]
-        assert sum(info["experimental_counts"].values()) == exp
-        assert set(info["dataset_counts"]).isdisjoint(lock["coverage"]["experiment"])
+def _case(dirpath, cid, arr, truth=False):
+    (dirpath / "cases").mkdir(parents=True, exist_ok=True)
+    with h5py.File(dirpath / "cases" / f"{cid}.h5", "w") as f:
+        f.create_dataset("target" if truth else "prediction", data=arr)
+        if truth:
+            f.attrs["fields"] = ["a", "b"]; f.attrs["field_scheme"] = "ab"; f.attrs["dataset"] = "syn/x"
 
 
-def test_validation_rejects_a_held_out_role(tmp_path):
-    plans, _ = simulation_plans(read_json(LOCK))
-    (tmp_path / "simulation").mkdir()
-    (tmp_path / "experiment").mkdir()
-    write_json(tmp_path / "manifest.json", {"schema": "frontier-hybrid-evaluation/v1", "role": "test",
-                                          "simulation_cases": plans["test"]})
-    with pytest.raises(ValueError, match="validation"):
-        role_manifest(tmp_path, "validation")
+def _setup(tmp):
+    rng = np.random.default_rng(0)
+    inp, truth, out = tmp / "in", tmp / "truth", tmp / "out"
+    inp.mkdir(); truth.mkdir(); out.mkdir()
+    cases, targets = [], {}
+    for i in range(3):
+        t = rng.normal(size=(5, 2, 8, 8)).astype(np.float32) * (i + 1)
+        targets[f"c{i}"] = t
+        _case(truth, f"c{i}", t, truth=True)
+        cases.append({"case_id": f"c{i}", "dataset": "syn/x", "n_steps_out": 5})
+    (inp / "index.json").write_text(json.dumps({"contract": S.CONTRACT, "cases": cases}))
+    return inp, truth, out, targets
 
 
-def score_fixture(tmp_path, target, predicted, *, mask=None):
-    inputs, truth, outputs = (tmp_path / name for name in ("input", "truth", "output"))
-    for directory in (inputs, truth, outputs):
-        (directory / "cases").mkdir(parents=True)
-    cases = [{"case_id": "a", "dataset": "ape2d/kdv"}]
-    write_json(inputs / "index.json", {"contract": score.CONTRACT, "cases": cases})
-    with h5py.File(truth / "cases/a.h5", "w") as file:
-        file["target"] = target
-        file.attrs["fields"] = ["Elevation"]
-        if mask is not None:
-            file["target_valid"] = mask
-    if predicted is not None:
-        with h5py.File(outputs / "cases/a.h5", "w") as file:
-            file["prediction"] = predicted
-    return inputs, truth, outputs
+def test_spatial_mean_predictor_scores_one():
+    with tempfile.TemporaryDirectory() as d:
+        inp, truth, out, targets = _setup(Path(d))
+        for cid, t in targets.items():
+            _case(out, cid, np.broadcast_to(t.mean(axis=(2, 3), keepdims=True), t.shape).astype(np.float32))
+        r = S.score(inp, truth, out)
+        assert r["n_failed"] == 0
+        assert abs(r["mean_vrmse"] - 1.0) < 1e-2, r["mean_vrmse"]  # sqrt(var/(var+eps)) with ddof=1 vs population mean
 
 
-def test_spatial_mask_retains_canonical_variance_and_epsilon(tmp_path):
-    target = np.array([0.001, 0.003, 5.]).reshape(1, 1, 3, 1)
-    prediction = np.array([0.002, 0.004, -5.]).reshape(target.shape)
-    valid = np.array([True, True, False]).reshape(1, 3, 1)
-    folders = score_fixture(tmp_path, target, prediction, mask=valid)
-    report = score.score(*folders, observed_metrics=main_verifier.observed_metrics)
-    expected = math.sqrt(1e-6 / (2e-6 + 1e-7))
-    assert report["datasets"]["ape2d/kdv"]["vrmse"] == pytest.approx(expected)
-    assert report["reward"] == pytest.approx((1 - math.log10(expected)) / 3)
-    fully_observed = np.ones_like(valid)
-    with h5py.File(folders[1] / "cases/a.h5", "r+") as file:
-        file["target_valid"][:] = fully_observed
-    assert score.score(*folders, observed_metrics=main_verifier.observed_metrics) == score.score(*folders)
+def test_exact_prediction_scores_zero_and_full_reward():
+    with tempfile.TemporaryDirectory() as d:
+        inp, truth, out, targets = _setup(Path(d))
+        for cid, t in targets.items():
+            _case(out, cid, t)
+        r = S.score(inp, truth, out)
+        assert r["mean_vrmse"] < 1e-3 and r["reward"] == 1.0
 
 
-def test_missing_prediction_stays_in_the_denominator(tmp_path):
-    folders = score_fixture(tmp_path, np.ones((2, 1, 5, 1)), None)
-    report = score.score(*folders)
-    assert report["n_cases"] == report["n_failed"] == 1
-    assert report["mean_vrmse"] == 10.0 and report["reward"] == 0.0
-    assert score.reward_from_vrmse(0.01) == 1
-    assert score.reward_from_vrmse(0.1) == pytest.approx(2/3)
+def test_failures_stay_in_denominator_with_reasons():
+    with tempfile.TemporaryDirectory() as d:
+        inp, truth, out, targets = _setup(Path(d))
+        _case(out, "c0", targets["c0"])                                    # good
+        _case(out, "c1", np.zeros((5, 2, 8, 7), np.float32))                # wrong shape
+        bad = targets["c2"].copy(); bad[0, 0, 0, 0] = np.nan; _case(out, "c2", bad)  # non-finite
+        r = S.score(inp, truth, out)
+        assert r["n_cases"] == 3 and r["n_failed"] == 2
+        reasons = {f["case_id"]: f["reason"] for f in r["failures"]}
+        assert reasons["c1"].startswith("wrong shape") and reasons["c2"] == "non-finite values"
+        assert abs(r["datasets"]["syn/x"]["vrmse"] - (0 + 10 + 10) / 3) < 1e-6
+        (out / "cases" / "c1.h5").unlink()
+        r = S.score(inp, truth, out)
+        assert {f["case_id"]: f["reason"] for f in r["failures"]}["c1"] == "missing"
 
 
-def test_verifier_emits_only_the_canonical_reward_aliases(tmp_path, monkeypatch):
-    root = tmp_path / "private"
-    root.mkdir()
-
-    def stage(_, inputs, truth, role):
-        truth.mkdir()
-        write_json(truth / "provenance.json", {"a": {"recording": "trajectory"}})
-        return [{"case_id": "a", "dataset": "ape2d/burgers"}]
-
-    def incomplete(_, inputs, outputs, *args):
-        inputs.mkdir()
-        outputs.mkdir()
-        return 1, 0.0, "fixture"
-
-    monkeypatch.setattr(main_verifier, "seal", lambda *_: "sealed")
-    monkeypatch.setattr(main_verifier, "stage", stage)
-    monkeypatch.setattr(main_verifier, "stage_batch", lambda *_: None)
-    monkeypatch.setattr(main_verifier, "run_call", incomplete)
-    monkeypatch.setattr(main_verifier, "score", lambda *_: {
-        "score": 0.4, "reward": 0.4, "n_failed": 1, "offline": {"cases": 1},
-    })
-    output = tmp_path / "report"
-    report = main_verifier.verify(tmp_path / "package", root, output)
-    assert report["offline"] == {"cases": 1}
-    assert not report["determinism_passed"]
-    assert read_json(output / "reward.json") == {"score": 0.4, "reward": 0.4}
+def test_reward_anchors():
+    assert S.reward_from_vrmse(0.01) == 1.0 and S.reward_from_vrmse(10) == 0.0 and S.reward_from_vrmse(50) == 0.0
+    assert abs(S.reward_from_vrmse(1.0) - 1 / 3) < 1e-9 and abs(S.reward_from_vrmse(0.1) - 2 / 3) < 1e-9
 
 
-def test_training_provenance():
-    student = {"contract": score.CONTRACT, "context_frames": 4, "pretrained_assets": [],
-               "parameter_updates": "none", "method": "learned", "sources_used": ["original_train"],
-               "training_lock_sha256": hash_file(LOCK.with_name("training.lock.json"))}
-    main_verifier.eligible(student)
-    with pytest.raises(ValueError, match="canonical simulation"):
-        main_verifier.eligible({**student, "sources_used": ["real_train"]})
+def test_vrmse_matches_reference_definition():
+    rng = np.random.default_rng(1)
+    t = rng.normal(size=(4, 3, 6, 5)); p = t + 0.1 * rng.normal(size=t.shape)
+    v = S.vrmse(p, t)
+    ref = np.sqrt(((p - t) ** 2).mean(axis=(2, 3)) / (t.var(axis=(2, 3), ddof=1) + 1e-7))
+    assert np.allclose(v, ref)
 
 
-def test_validation_feedback_is_one_rounded_reward(tmp_path, monkeypatch):
-    queue, data, ledger = (tmp_path / name for name in ("queue", "validation", "ledger"))
-    for path in (queue / "inbox", queue / "responses", data):
-        path.mkdir(parents=True)
-    (queue / "responses" / "enabled").touch()
-    write_json(data / "manifest.json", {})
-    requests = ("a" * 32, "b" * 32)
-    for request in requests:
-        (queue / "inbox" / request).mkdir()
-    monkeypatch.setattr(feedback, "role_manifest", lambda *_: None)
-    monkeypatch.setattr(feedback, "seal", lambda *_: "sealed")
-    calls = []
+def _manifest(name):
+    return json.loads((TASK / "environment" / "data" / name).read_text())
 
-    def verify(_, source, __, *, role, timeout):
-        calls.append((source, role))
-        return {"determinism_passed": True, "n_failed": 0, "reward": 0.3216, "offline": {"private": 2}}
 
-    monkeypatch.setattr(feedback, "verify", verify)
-    feedback.serve(queue, data, ledger, once=True)
-    assert calls == [(data, "validation")]
-    for request in requests:
-        assert read_json(queue / "responses" / (request + ".json")) == {
-            "status": "scored", "reward": 0.322, "remaining": 4}
+def test_manifests_are_consistent_with_lock():
+    lock = json.loads((TASK / "environment" / "data" / "sources.lock.json").read_text())
+    files = {(s["id"], f["path"]): f for s in lock["sources"] for f in s["files"] if f["kind"] == "hdf5"}
+    for name in ("split.json", "split_smoke.json"):
+        m = _manifest(name)
+        assert m["contract"] == S.CONTRACT and m["context_frames"] == 4
+        seen = set()
+        for c in m["cases"]:
+            f = files[(c["source"], c["file"])]
+            assert 0 <= c["trajectory"] < f["n_trajectories_inferred"], c
+            assert c["start"] + m["context_frames"] + c["n_steps_out"] <= f["trajectory_shape_tchw"][0], c
+            key = (c["source"], c["file"], c["trajectory"])
+            assert c["split"] == "test_long" or key not in seen, ("duplicate held-out case", c)
+            seen.add(key)
+        held = {(c["source"], c["file"], c["trajectory"]) for c in m["cases"]}
+        for split in ("train", "valid"):
+            for p in m["pools"][split]:
+                f = files[(p["source"], p["file"])]
+                a, b = p["trajectories"]
+                assert 0 <= a < b <= f["n_trajectories_inferred"], p
+                for t in range(a, b):
+                    assert (p["source"], p["file"], t) not in held, ("held-out trajectory leaks into", split, p, t)
+        train = {(p["source"], p["file"], t) for p in m["pools"]["train"] for t in range(*p["trajectories"])}
+        valid = {(p["source"], p["file"], t) for p in m["pools"]["valid"] for t in range(*p["trajectories"])}
+        assert not (train & valid)
+
+
+def test_starter_infer_sh_is_a_bash_script():
+    assert subprocess.run(["bash", "-n", str(TASK / "environment" / "baseline" / "starter" / "infer.sh")]).returncode == 0
+    assert subprocess.run(["bash", "-n", str(HERE / "test.sh")]).returncode == 0
+
+
+def test_per_simulation_domain_extent_takes_precedence():
+    sys.path.insert(0, str(TASK / "environment" / "evaluation"))
+    from pde_io import read_window
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "ks.hdf5"
+        with h5py.File(path, "w") as f:
+            g = f.create_group("sims")
+            g.attrs["PDE"] = "Kuramoto-Sivashinsky"; g.attrs["Fields"] = ["Density"]; g.attrs["Fields Scheme"] = "d"
+            g.attrs["Dt"] = 0.5; g.attrs["Constants"] = ["Domain Extent"]; g.attrs["Boundary Conditions"] = ["periodic"] * 4
+            ds = g.create_dataset("sim0", data=np.zeros((6, 1, 8, 8), np.float32)); ds.attrs["Domain Extent"] = 63.5
+        frames, meta = read_window("ape2d", path, 0, 0, 4, 1)
+        assert meta["domain_extent"] == [63.5, 63.5] and meta["constants"] == {"Domain Extent": 63.5}
+
+
+def test_split_excludes_the_upstream_duplicate_family():
+    """ape2d-full/hyp.hdf5 is a content copy of diff.hdf5 upstream (same PDE attribute, constants,
+    arrays and sidecar); a split that used it would score diffusion twice."""
+    for name in ("split.json", "split_smoke.json"):
+        m = _manifest(name)
+        files = {p["file"] for s in m["pools"].values() for p in s} | {c["file"] for c in m["cases"] if "file" in c}
+        assert not any(Path(f).name.startswith("hyp") for f in files), name
+    m = _manifest("split.json")
+    corpus = {c["dataset"] for c in m["cases"] if c["source"] == "ape2d-full" and c["split"] == "test"}
+    assert len(corpus) == 16
+    assert sum(1 for c in m["cases"] if c["split"] == "test") == 1085
+
+
+def test_starter_pools_refuse_a_missing_pool_file(tmp_path):
+    sys.path.insert(0, str(TASK / "environment" / "baseline" / "starter"))
+    from data import Pools
+    manifest = tmp_path / "split.json"
+    manifest.write_text(json.dumps({"pools": {"train": [{"source": "ape2d-full", "dataset": "ape2d/burgers",
+                                                            "file": "absent.hdf5", "trajectories": [0, 2]}]}, "cases": []}))
+    with pytest.raises(FileNotFoundError):
+        Pools(tmp_path, manifest, "train")
+    pools = Pools(tmp_path, manifest, "train", allow_missing=True)
+    assert pools.missing == ["ape2d-full/absent.hdf5"] and pools.datasets == []
+
+
+def test_agent_mount_check_accepts_heads_and_refuses_full_files(tmp_path):
+    """environment/data/check_agent_mount.py (the dev entrypoint's guard): a truncated head passes, an upstream file with
+    the held-out tail is refused. The first version of the guard raised on every start."""
+    import subprocess
+    split = {"pools": {"train": [{"source": "s", "file": "a.hdf5", "trajectories": [0, 4]}],
+                       "valid": [{"source": "s", "file": "a.hdf5", "trajectories": [4, 5]}]},
+             "cases": [{"source": "s", "file": "a.hdf5", "trajectory": 5}]}
+    (tmp_path / "split.json").write_text(json.dumps(split))
+    data = tmp_path / "data" / "s"; data.mkdir(parents=True)
+    script = TASK / "environment" / "data" / "check_agent_mount.py"
+    def write(n):
+        with h5py.File(data / "a.hdf5", "w") as f:
+            g = f.create_group("sims")
+            for i in range(n):
+                g.create_dataset(f"sim{i}", data=np.zeros((2, 1, 2, 2), dtype="float32"))
+    write(5)      # the agent-side head: trajectories 0..4
+    ok = subprocess.run([sys.executable, str(script), str(tmp_path / "data"), str(tmp_path / "split.json")], capture_output=True, text=True)
+    assert ok.returncode == 0, ok.stderr
+    write(6)      # the upstream file with the held-out trajectory 5
+    bad = subprocess.run([sys.executable, str(script), str(tmp_path / "data"), str(tmp_path / "split.json")], capture_output=True, text=True)
+    assert bad.returncode == 1 and "held-out" in bad.stderr

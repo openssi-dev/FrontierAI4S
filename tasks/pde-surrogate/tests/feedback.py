@@ -1,4 +1,4 @@
-"""Operator-side validation feedback broker. Mount only inbox and responses into the agent."""
+"""Operator-side continuous validation with an isolated evaluator and cached results."""
 import argparse
 import fcntl
 import json
@@ -8,103 +8,97 @@ import sqlite3
 import tempfile
 import time
 
-from main_verifier import seal, verify
-from dataset import role_manifest
-from files import hash_file
+import evaluate
+from files import hash_file, read_json
+from legacy import package_id
+from main_verifier import seal_package
+from provenance import validate_submission
 
-REQUEST = re.compile(r"[0-9a-f]{32}")
-LIMIT = 5
-
-
-def answer(path, response):
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as temp:
-        json.dump(response, temp)
-        temp.write("\n")
-    Path(temp.name).chmod(0o644)
-    Path(temp.name).replace(path)
+TICKET = re.compile("[0-9a-f]{32}")
 
 
-def serve(queue, data, private, once=False, timeout=2400):
+def reply(path, payload):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
+        json.dump(payload, stream)
+        pending = Path(stream.name)
+    pending.chmod(0o644)
+    pending.replace(path)
+
+
+def serve(queue, simulation, experiment, ledger, timeout, once=False, scratch=None):
+    queue, simulation, experiment, ledger = (p.resolve() for p in (queue, simulation, experiment, ledger))
+    operator_roots = (simulation, experiment, ledger)
+    if any(p.is_relative_to(queue) or queue.is_relative_to(p) for p in operator_roots):
+        raise ValueError("operator data and reports require separate custody from the mailbox")
+    lock = read_json(evaluate.LOCK)
+    sim_identity = hash_file(simulation / "input" / "index.json")
+    exp_identity = hash_file(experiment / "manifest.json")
+    if (sim_identity != lock["simulation_validation_index_sha256"]
+            or exp_identity != lock["roles"]["validation"]["experiment_sha256"]):
+        raise ValueError("the broker requires only the two pinned validation views")
+    identity = sim_identity + exp_identity
+    ledger.mkdir(mode=0o700, parents=True, exist_ok=True)
+    reports = ledger / "reports"
+    reports.mkdir(mode=0o700, exist_ok=True)
     inbox, responses = queue / "inbox", queue / "responses"
-    private.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if private.resolve().is_relative_to(queue.resolve()) or data.resolve().is_relative_to(queue.resolve()):
-        raise ValueError("the broker's private ledger and real data must be outside both mounted mailboxes")
     if not (responses / "enabled").is_file():
-        raise ValueError("this mailbox has no real-validation authorization")
-    role_manifest(data, "validation")
-    validation_identity = hash_file(data / "manifest.json")
-
-    with (private / "broker.lock").open("a") as lock, sqlite3.connect(
-        private / "ledger.db", isolation_level=None
-    ) as db:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        db.execute("CREATE TABLE IF NOT EXISTS quota (candidate TEXT PRIMARY KEY, payload TEXT)")
-        db.execute("CREATE TABLE IF NOT EXISTS cohort (id INTEGER PRIMARY KEY CHECK (id=1), digest TEXT)")
-        current = db.execute("SELECT digest FROM cohort WHERE id=1").fetchone()
-        if current is None:
-            if db.execute("SELECT COUNT(*) FROM quota").fetchone()[0]:
-                raise ValueError("an existing ledger cannot be reassigned to another validation protocol")
-            db.execute("INSERT INTO cohort VALUES (1, ?)", (validation_identity,))
-        elif current[0] != validation_identity:
-            raise ValueError("the validation manifest changed for this research ledger")
-        # A crash consumes the already reserved slot. The next process neither
-        # replays that candidate nor leaves respondents with permanent pending state.
-        db.execute("UPDATE quota SET payload=? WHERE payload IS NULL",
-                   (json.dumps({"status": "interrupted"}),))
+        raise ValueError("validation mailbox is disabled")
+    with (ledger / "broker.lock").open("a") as guard, sqlite3.connect(ledger / "results.db") as db:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        db.execute("CREATE TABLE IF NOT EXISTS results (identity TEXT, package TEXT, reply TEXT, "
+                   "PRIMARY KEY(identity, package))")
         while True:
             for request in sorted(inbox.iterdir()):
-                if not REQUEST.fullmatch(request.name) or not request.is_dir() or request.is_symlink():
+                response = responses / (request.name + ".json")
+                if not TICKET.fullmatch(request.name) or not request.is_dir() or request.is_symlink() or response.exists():
                     continue
-                reply = responses / (request.name + ".json")
-                if reply.is_file():
-                    continue
-                with tempfile.TemporaryDirectory(dir=private) as tmp:
-                    frozen = Path(tmp) / "sealed"
+                with tempfile.TemporaryDirectory(dir=ledger) as temp:
+                    sealed = Path(temp) / "sealed"
                     try:
-                        candidate = seal(request, frozen)
+                        error = seal_package(request, sealed)
+                        if error:
+                            raise ValueError(error)
+                        validate_submission(sealed)
+                        digest = package_id(sealed)
                     except (ValueError, OSError):
-                        answer(reply, {"status": "invalid submission"})
+                        reply(response, {"status": "invalid submission"})
                         continue
-                    db.execute("BEGIN IMMEDIATE")
-                    existing = db.execute("SELECT payload FROM quota WHERE candidate=?", (candidate,)).fetchone()
-                    used = db.execute("SELECT COUNT(*) FROM quota").fetchone()[0]
-                    if existing or used >= LIMIT:
-                        db.commit()
-                        if existing:
-                            payload = json.loads(existing[0])
-                            payload["remaining"] = LIMIT-used
-                        else:
-                            payload = {"status": "quota exhausted", "remaining": 0}
-                        answer(reply, payload)
+                    cached = db.execute("SELECT reply FROM results WHERE identity=? AND package=?",
+                                        (identity, digest)).fetchone()
+                    if cached:
+                        reply(response, json.loads(cached[0]))
                         continue
-                    db.execute("INSERT INTO quota VALUES (?, NULL)", (candidate,))
+                    with tempfile.TemporaryDirectory(prefix=digest + "-", dir=ledger) as result:
+                        options = evaluate.parser().parse_args([
+                            "--mode", "combined", "--split", "validation", "--submission", str(sealed),
+                            "--staged-simulation", str(simulation), "--experiment", str(experiment),
+                            "--output", str(Path(result) / "report"), "--timeout", str(timeout),
+                            *([] if scratch is None else ["--scratch", str(scratch)]),
+                        ])
+                        try:
+                            report = evaluate.verify(options)
+                            ok = all(r["determinism_passed"] and not r["n_failed"]
+                                     for r in (report["simulation"], report["experimental"]))
+                            payload = ({"status": "scored", "reward": round(report["reward"], 3)}
+                                       if ok else {"status": "ineligible"})
+                            Path(result, "report").rename(reports / Path(result).name)
+                        except (OSError, RuntimeError, ValueError) as exc:
+                            (ledger / (digest + ".error")).write_text(str(exc) + "\n")
+                            reply(response, {"status": "unavailable"})
+                            continue
+                    db.execute("INSERT INTO results VALUES (?, ?, ?)", (identity, digest, json.dumps(payload)))
                     db.commit()
-                    report = private / candidate
-                    try:
-                        evaluated = verify(frozen, data, report, role="validation", timeout=timeout)
-                        ok = evaluated["determinism_passed"] and not evaluated["n_failed"]
-                        payload = ({"status": "scored", "reward": round(evaluated["reward"], 3)}
-                                   if ok else {"status": "ineligible"})
-                    except (RuntimeError, OSError, ValueError) as error:
-                        (private / (candidate + ".error")).write_text(str(error) + "\n")
-                        payload = {"status": "unavailable"}
-                    payload["remaining"] = LIMIT-used-1
-                    db.execute("UPDATE quota SET payload=? WHERE candidate=?", (json.dumps(payload), candidate))
-                    answer(reply, payload)
+                    reply(response, payload)
             if once:
                 return
             time.sleep(2)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    for flag in ("queue", "data", "private"):
-        p.add_argument("--" + flag, type=Path, required=True)
-    p.add_argument("--once", action="store_true")
-    p.add_argument("--timeout", type=int, default=2400)
-    a = p.parse_args()
-    serve(a.queue, a.data, a.private, a.once, a.timeout)
-
-
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("queue", "simulation", "experiment", "ledger", "scratch"):
+        parser.add_argument("--" + arg, type=Path, required=arg != "scratch")
+    parser.add_argument("--timeout", type=float, default=14400)
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args()
+    serve(args.queue, args.simulation, args.experiment, args.ledger, args.timeout, args.once, args.scratch)

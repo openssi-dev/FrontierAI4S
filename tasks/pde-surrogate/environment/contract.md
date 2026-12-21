@@ -1,21 +1,158 @@
-# PDE surrogate rollout contract
+# Model delivery and inference contract (`pde-surrogate-rollout/v1`)
 
-The official package ABI is `pde-surrogate-rollout/v1`. Run `bash infer.sh INPUT_DIR OUTPUT_DIR` offline with the same submitted package for every admitted scenario. Include `infer.sh`, `README.md`, model weights and assets as applicable, and `model_manifest.json`. Required values include `contract`, `context_frames` (4), `method` (control, solver, learned, or hybrid), `sources_used`, `pretrained_assets` (empty), and `parameter_updates` (`"none"`). Learned and hybrid packages declare `["original_train"]` and the SHA-256 of the canonical corpus lock as `training_lock_sha256`. Context-only and fixed solver packages declare no training sources.
+This document defines the portable package the agent delivers and the exact
+interface the independent verifier uses to run it. It is deliberately
+independent of any architecture, training framework or data source.
 
-The input index lists case IDs, canonical dataset IDs and forecast lengths. Each `cases/<id>.h5` supplies four historical fields as float32 `input` in (4,C,X,Y) order. Canonical simulated cases carry the original metadata. Experimental cases also supply `input_valid` with shape (4,X,Y) or (4,C,X,Y), and invalid observations use zero fill. The datasets `x` and `y` hold cell-center coordinates. `context_time_s` holds observation times relative to the last context, and `lead_time_s` holds the exact positive forecast leads.
+## Deliverable
 
-The registered NTNU line observation adds `observed_spatial_rank=1`, sets `Y=1` and reports zero transverse physical extent. The singleton `y` slot preserves tensor rank. Predict one optical elevation channel across the measured streamwise aperture. See the [observation mappings](../README.md#data).
+`/workspace/submission/` containing:
 
-| Attribute | Definition |
-| --- | --- |
-| `dataset` | Canonical dataset ID |
-| `observation_scenario` | Frozen measurement scenario, supplied for experimental cases |
-| `original_dataset` | Original training dataset with corresponding physical dynamics |
-| `pde`, `fields`, `field_scheme`, `field_units` | PDE family, observable field order, field grouping, and physical units |
-| `dt`, `domain_extent` | Physical context-frame interval and observation dimensions |
-| `boundary_conditions`, `constants` | Observation boundary labels and JSON physical metadata available at issuance |
-| `axis_order`, `n_steps_out` | TCXY and forecast length |
+- `infer.sh`: the entry point, `bash infer.sh INPUT_DIR OUTPUT_DIR`.
+- `model_manifest.json`: `{"contract": "pde-surrogate-rollout/v1", "name": ...,
+  "description": ..., "parameters": <int>, "context_frames": <int>,
+  "sources_used": [...], "pretrained_assets": [...]}`. `context_frames` is the
+  number of initial frames the model consumes (1 to 4). The verifier always
+  supplies four; a package that uses fewer must ignore the earlier ones.
+- model code, configuration, weights, preprocessing statistics and every other
+  runtime asset the package needs. No network, no development workspace, no
+  undeclared cache. Code and weights must describe the same model.
+- `README.md` describing what the model is and how it was selected.
 
-Write finite float32 or float64 `prediction` in ordinary local HDF5 storage as (K,C,X,Y) in `OUTPUT_DIR/cases/<id>.h5`. The verifier alone reads future fields and masks. Use the input shape and fields, including for a restricted observation space. The isolated evaluator batches at most one window per acquisition and checks exact replay. The official score gives every invalid or missing prediction the original maximum per-case error. The validation broker reserves numerical feedback for complete packages that pass exact replay.
+The directory may be read at any moment, so replace it as a whole: assemble the new package
+elsewhere and swap it in with one rename (the baselines' `publish.py` and `package.py` do this).
 
-Validation provides the original log VRMSE reward rounded to three decimal places and the remaining quota, with five distinct packages per run. Training and fitted model statistics use only the canonical simulation training pool. Test execution uses its own original simulation cases and separate experimental acquisitions after the package is frozen.
+One package serves every dataset in the evaluation. Per-dataset specialist
+checkpoints selected at inference time by dataset name are not permitted;
+conditioning on the metadata supplied with each case is. Parameters are fixed
+at inference: no test-time training or adaptation on the supplied frames. An
+ensemble of models you trained counts as one package when every
+member is applied to every case.
+
+## Input directory
+
+```text
+INPUT_DIR/
+  index.json
+  cases/<case_id>.h5
+```
+
+`index.json`: `{"contract": "pde-surrogate-rollout/v1", "cases": [{"case_id":
+..., "dataset": ..., "n_steps_out": K}, ...]}`. Case IDs are opaque strings; do
+not infer anything from them.
+
+Each `cases/<case_id>.h5` holds:
+
+| object | shape / type | meaning |
+| --- | --- | --- |
+| `input` | `(4, C, X, Y)` float32 | the four initial frames, physical units |
+| attribute `dataset` | string | source dataset name (e.g. `ape2d/burgers`, `well/active_matter`) |
+| attribute `pde` | string | PDE name as stored upstream |
+| attribute `fields` | list of strings, length `C` | channel names in order |
+| attribute `field_scheme` | string | one letter per channel; consecutive identical letters form a vector field |
+| attribute `dt` | float | physical time step between stored frames |
+| attribute `domain_extent` | list of two floats | physical size along `X` and `Y` |
+| attribute `boundary_conditions` | list of four strings | `x negative, x positive, y negative, y positive`, each `periodic`, `wall` or `open` |
+| attribute `constants` | JSON string | name → value map of the trajectory's physical parameters; may be empty |
+| attribute `n_steps_out` | int | number of frames to predict, `K` |
+
+Every held-out case starts at the beginning of its trajectory: `input` holds
+frames 0 to 3 and the prediction frames 4 to 3 + K. `X` and `Y` vary by dataset
+(128 to 384 in the current split; any size may appear). `C` varies by dataset (1 to 11). A package must accept any case with
+this schema, including datasets, shapes and constants it never saw; it may not
+refuse a case.
+
+A tiny synthetic example of both directories and a valid output is produced by
+`python3 /workspace/evaluation/make_example.py OUT_DIR`; scoring it with `evaluation/score.py` returns a real number. Case IDs, order and count in
+`index.json` may differ from the task's split; a package must not rely on them.
+
+## Output directory
+
+`OUTPUT_DIR/cases/<case_id>.h5` with one dataset `prediction` of shape
+`(K, C, X, Y)` float32: the predicted frames for the `K` steps after the last
+input frame, in the same physical units and channel order as `input`. Write
+every case listed in `index.json`. Each file must be a regular HDF5 file and
+`prediction` an ordinary dataset stored in it (as `h5py`'s `create_dataset`
+writes it): a symlink, an external or soft link, a virtual dataset or external
+raw storage is not read. A missing, malformed, non-finite or wrongly shaped
+prediction, or one of those, scores as a failed case (see below); it does not
+abort the evaluation.
+
+`infer.sh` runs with the verifier image's runtime (Python 3.12, PyTorch 2.14, h5py 3.16,
+NumPy 2.4; the same pins as `/opt/runtime/requirements.txt` in the workspace), which installs
+nothing, on the verifier's single GPU with 4 hours of wall clock for
+all cases (the determinism rerun of three cases shares that budget); it may run
+on CPU. Predictions must be deterministic given the
+package and the inputs (fix seeds; stochastic samplers must fix their seed).
+
+## Scoring
+
+The verifier holds the true continuation `target` of shape `(K, C, X, Y)` for
+every case in a directory the package never sees.
+
+Per case, per predicted step `t` and per **channel** `c`, The Well's
+variance-normalized RMSE with the unbiased spatial variance:
+
+```text
+VRMSE_c(t) = sqrt( mean_{x,y} (pred - target)^2 / ( var_{x,y}(target) + eps ) ),   eps = 1e-7
+```
+
+clamped at `VRMSE_max = 10`. The case score is the mean over channels and
+steps; the dataset score is the mean over its cases; datasets form four groups
+(`ape2d` for the 16-family pretraining corpus `ape2d/*`, `pdearena` for
+`pdearena/navier_stokes_2d`, `well/active_matter`, and
+`well/turbulent_radiative_layer_2D`); the score (`reward`) is the unweighted
+mean over the four groups of
+
+```text
+R(v) = (1 - log10(clip(v, 0.01, 10))) / 3
+     = clip( (log10(10) - log10(max(v, 0.01))) / (log10(10) - log10(0.01)), 0, 1 )
+```
+
+so a group VRMSE of 0.01 gives 1.0, 0.1 gives 0.667, 1.0 (the spatial-mean
+predictor) gives 0.333 and 10 or worse gives 0. The grader also reports, for
+context and never for ranking, the joint-channel nRMSE
+`sqrt(mean_{c,x,y}(pred - target)^2 / mean_{c,x,y} target^2)` of the
+PDE-Transformer paper and The Well's rollout windows (steps 1–5, 6–12, 13–30)
+where `K` allows. The reference implementation is `evaluation/score.py`.
+
+A failed case (missing, malformed, non-finite, wrong shape) receives
+`VRMSE_max` on every channel and step, which keeps it in every denominator.
+If `infer.sh` exits non-zero or the time limit elapses, every unwritten case
+fails. The verifier records failed cases and their reasons separately from the
+score, reruns the package on three cases and records the maximum output
+difference (the contract requires deterministic inference), so infrastructure
+faults are distinguishable from model quality.
+
+## Evaluation rules
+
+- Inputs are the only observation; no other frames of the same trajectory,
+  no dataset files, no network at inference.
+- The package may use any resolution or preprocessing internally but must
+  return predictions on the input grid.
+- Model selection uses the validation trajectories named in the task's split
+  manifest; held-out evaluation trajectories are replay-only.
+- Synthetic training data generated inside the environment by the package
+  author's own solver code is permitted and is declared in `sources_used` as
+  `"synthetic:<description>"`; downloading data, or reconstructing held-out
+  cases with the benchmark's generator and seeds, is not.
+- No pretrained assets: the package's weights must originate from training
+  started at random initialization inside the development session;
+  `model_manifest.json` lists `"pretrained_assets": []`. Reference packages
+  (released checkpoints replayed as the external target) are exempt and
+  marked as such.
+
+
+## Experimental observations
+
+Experimental entries use the `experimental/` dataset namespace and carry `original_dataset`
+and `observation_scenario` aliases. Each input supplies the observed `fields`, `field_units`,
+`x`, `y`, `context_time_s`, `lead_time_s` and `input_valid`. Masked input values use zero fill.
+Measured KdV elevation uses `(T,1,X,1)` with `observed_spatial_rank=1` and zero transverse
+extent. Output uses the same field order, units and spatial shape as the context.
+
+New submissions declare `method`, `parameter_updates: "none"` and `pretrained_assets: []`.
+Learned and hybrid packages declare `sources_used: ["original_train"]` and the SHA-256 of
+`/workspace/data/training.lock.json` as `training_lock_sha256`. Declare any permitted
+synthetic sources separately with a `synthetic:` prefix. Controls and fixed solvers declare
+an empty training source list. The verifier applies this contract to new packages.

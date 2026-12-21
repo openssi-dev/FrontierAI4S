@@ -1,3 +1,0 @@
--r ../runtime/requirements.txt
-Pillow==13.0.0
-scipy==1.16.3

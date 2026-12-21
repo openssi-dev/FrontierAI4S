@@ -97,7 +97,7 @@ def load_prediction(path: Path, shape):
     return arr, None
 
 
-def score(input_dir: Path, truth_dir: Path, output_dir: Path, *, case_outputs=None, observed_metrics=None):
+def score(input_dir: Path, truth_dir: Path, output_dir: Path, *, observed_metrics=None, group_for_dataset=None):
     index = json.loads((input_dir / "index.json").read_text())
     if index.get("contract") != CONTRACT:
         raise SystemExit(f"index.json contract {index.get('contract')!r} != {CONTRACT!r}")
@@ -112,8 +112,7 @@ def score(input_dir: Path, truth_dir: Path, output_dir: Path, *, case_outputs=No
             # staged from the pinned data by the verifier itself: a non-finite target is a data or
             # grader fault, never a measured model score, so it aborts scoring instead of becoming a 0
             raise ValueError(f"{cid}: the staged truth contains non-finite values")
-        path = case_outputs[cid] if case_outputs is not None else output_dir / "cases" / f"{cid}.h5"
-        pred, reason = load_prediction(path, target.shape)
+        pred, reason = load_prediction(output_dir / "cases" / f"{cid}.h5", target.shape)
         if reason is not None:
             failures.append({"case_id": cid, "dataset": ds, "reason": reason})
             per = np.full((target.shape[0], target.shape[1]), VRMSE_MAX)
@@ -143,7 +142,8 @@ def score(input_dir: Path, truth_dir: Path, output_dir: Path, *, case_outputs=No
         datasets[ds] = d
     groups = {}
     for ds, d in datasets.items():
-        g = "ape2d" if ds.startswith("ape2d/") else ("pdearena" if ds.startswith("pdearena/") else ds)
+        g = group_for_dataset(ds) if group_for_dataset else (
+            "ape2d" if ds.startswith("ape2d/") else ("pdearena" if ds.startswith("pdearena/") else ds))
         groups.setdefault(g, []).append(d["vrmse"])
     groups = {g: {"n_datasets": len(v), "vrmse": float(np.mean(v)), "reward": reward_from_vrmse(float(np.mean(v)))}
               for g, v in groups.items()}

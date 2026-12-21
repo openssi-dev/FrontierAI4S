@@ -25,16 +25,27 @@ def main(input_dir, output_dir):
     for case in index["cases"]:
         with h5py.File(Path(input_dir) / "cases" / f"{case['case_id']}.h5", "r") as f:
             x = f["input"][()].astype(np.float32)             # (T_in, C, X, Y)
-        ds = case.get("observation_scenario", case["dataset"])
-        if ds in stats:                                        # known dataset: training statistics
+            valid = f["input_valid"][()] if "input_valid" in f else None
+        ds = case["dataset"]
+        if valid is not None:
+            valid = np.broadcast_to(valid[:, None] if valid.ndim == 3 else valid, x.shape)
+            axes = (0, 2, 3)
+            count = valid.sum(axis=axes, keepdims=True).clip(min=1)
+            m = np.where(valid, x, 0).sum(axis=axes, keepdims=True) / count
+            s = np.sqrt(np.where(valid, (x - m) ** 2, 0).sum(axis=axes, keepdims=True) / count) + 1e-6
+            m, s = m.astype(np.float32)[0], s.astype(np.float32)[0]
+        elif ds in stats:                                      # known dataset: training statistics
             m, s = (np.array(stats[ds][k], dtype=np.float32)[:, None, None] for k in ("mean", "std"))
         else:                                                  # unseen dataset: statistics of the context frames
             m, s = x.mean(axis=(0, 2, 3), keepdims=False)[:, None, None], x.std(axis=(0, 2, 3))[:, None, None] + 1e-6
-        xn = torch.from_numpy((x - m) / s).permute(1, 0, 2, 3).to(device)   # (C, T_in, X, Y)
+        normalized = (x - m) / s
+        if valid is not None:
+            normalized[~valid] = 0
+        xn = torch.from_numpy(normalized).permute(1, 0, 2, 3).to(device)   # (C, T_in, X, Y)
         if xn.shape[1] < cfg["context"]:                       # pad context by repeating the first frame
             xn = torch.cat([xn[:, :1].expand(-1, cfg["context"] - xn.shape[1], -1, -1), xn], dim=1)
-        if x.shape[-1] == 1:
-            # The network pools twice. Extend the observed line inside the network only.
+        if x.shape[-1] == 1 and case.get("observation_scenario"):
+            # Extend the measured line inside the network for its two pooling stages.
             pred = model.rollout(xn.expand(-1, -1, -1, 4), int(case["n_steps_out"]))[..., 1:2]
         else:
             pred = model.rollout(xn, int(case["n_steps_out"]))
