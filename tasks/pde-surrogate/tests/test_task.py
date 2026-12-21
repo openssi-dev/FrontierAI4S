@@ -84,6 +84,34 @@ def test_missing_prediction_stays_in_the_denominator(tmp_path):
     assert score.reward_from_vrmse(0.1) == pytest.approx(2/3)
 
 
+def test_verifier_emits_only_the_canonical_reward_aliases(tmp_path, monkeypatch):
+    root = tmp_path / "private"
+    root.mkdir()
+
+    def stage(_, inputs, truth, role):
+        truth.mkdir()
+        write_json(truth / "provenance.json", {"a": {"recording": "trajectory"}})
+        return [{"case_id": "a", "dataset": "ape2d/burgers"}]
+
+    def incomplete(_, inputs, outputs, *args):
+        inputs.mkdir()
+        outputs.mkdir()
+        return 1, 0.0, "fixture"
+
+    monkeypatch.setattr(main_verifier, "seal", lambda *_: "sealed")
+    monkeypatch.setattr(main_verifier, "stage", stage)
+    monkeypatch.setattr(main_verifier, "stage_batch", lambda *_: None)
+    monkeypatch.setattr(main_verifier, "run_call", incomplete)
+    monkeypatch.setattr(main_verifier, "score", lambda *_: {
+        "score": 0.4, "reward": 0.4, "n_failed": 1, "offline": {"cases": 1},
+    })
+    output = tmp_path / "report"
+    report = main_verifier.verify(tmp_path / "package", root, output)
+    assert report["offline"] == {"cases": 1}
+    assert not report["determinism_passed"]
+    assert read_json(output / "reward.json") == {"score": 0.4, "reward": 0.4}
+
+
 def test_training_provenance():
     student = {"contract": score.CONTRACT, "context_frames": 4, "pretrained_assets": [],
                "parameter_updates": "none", "method": "learned", "sources_used": ["original_train"],

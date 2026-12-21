@@ -300,9 +300,6 @@ def evaluate_isolated(submission, data, output, role, timeout):
             "submission_sha256": identity, "isolation": mode, "batches": len(batches),
             "inference_seconds": seconds, "inference_exit_code": rc, "determinism_passed": False,
         })
-        if allow_real_diagnostic:
-            report["diagnostic_only"] = True
-            report["reward"] = 0.0
         remaining = timeout-seconds
         if rc == 0 and report["n_failed"] == 0 and remaining > 0:
             repeat = root / "repeat"
