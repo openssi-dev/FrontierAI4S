@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Trusted grader: checks the sealed snapshot, then scores both tracks and variant effects
-with environment/evaluation/scoring.py and variant_scoring.py (exact V4 / V3 two-axis score)."""
+with environment/evaluation/scoring.py and variant_scoring.py (exact V5 two-axis score)."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ sys.path[:0] = [
     "/evaluation",
     str(Path(__file__).resolve().parents[1] / "environment" / "evaluation"),
 ]  # image, then repository
-from scoring import REPORT_SCHEMA, score, ssi_v4_genome_score  # noqa: E402
+from scoring import REPORT_SCHEMA, score, ssi_v5_genome_score  # noqa: E402
 from variant_scoring import score_perturbations  # noqa: E402
 
 SNAPSHOT_SCHEMA = "genome-sequence-to-function-prediction-snapshot/v4"
@@ -66,14 +66,14 @@ def main() -> None:
         report["variant_effects"] = score_perturbations(
             a.sealed / "perturbations.zarr", a.labels / "variant_evals"
         )
-        v4 = ssi_v4_genome_score(report["families"], report["variant_effects"])
-        report["ssi_v4"] = v4
+        v5 = ssi_v5_genome_score(report["families"], report["variant_effects"])
+        report["ssi_v5"] = v5
         reward_payload = {
-            "score": v4["score"],
-            "reward": v4["score"],
-            "signed_score": v4["signed_score"],
-            "tracks_axis": v4["tracks_axis"],
-            "variants_axis": v4["variants_axis"],
+            "score": v5["score"],
+            "reward": v5["score"],
+            "signed_score": v5["signed_score"],
+            "tracks_axis": v5["tracks_axis"],
+            "variants_axis": v5["variants_axis"],
             "overall_mean_family_pearson": report["overall_mean_family_pearson"],
         }
     except (ValueError, KeyError) as error:

@@ -12,7 +12,7 @@ import zarr
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "environment" / "evaluation"))
 from scoring import (FIXED_SHAPES, GENOME_CONSTANT, MAX_JUNCTION_PAIRS, PerTrackMoments,  # noqa: E402
                      TRACK_GROUPS, _junction_prediction, _usage_prediction,
-                     ssi_v4_genome_score, validate_example)
+                     ssi_v4_genome_score, ssi_v5_genome_score, validate_example)
 
 
 def test_oracle_moments_score_one():
@@ -73,7 +73,7 @@ def test_validation_accepts_the_contract_and_rejects_bad_keys(tmp_path: Path):
 def test_genome_score_fixtures_and_eqtl_sign_excluded():
     import json
     task_root = Path(__file__).resolve().parents[1]
-    rep_dir = task_root / "environment/baseline/alphagenome-reference/reproduction"
+    rep_dir = task_root / "archive/v4-compact-starter"
     vt = json.loads((rep_dir / "validation_tracks.json").read_text())
     vv = json.loads((rep_dir / "validation_variants.json").read_text())
 
@@ -199,6 +199,7 @@ def test_grader_end_to_end_and_pure_sequence_anchors(tmp_path: Path):
     all_dense = ["atac", "dnase", "procap", "cage", "rna_seq", "chip_tf", "chip_histone"]
     pd.DataFrame({
         "perturbation_id": ["v0", "v1"],
+        "input_start": [0, 0], "edit_start": [524300, 524300], "edit_end": [524302, 524302],
         "families": [all_dense + ["splice_sites"], all_dense + ["splice_sites"]],
         "dense_bin_start": [0, 0], "dense_bin_end": [4, 4],
         "splice_start": [0, 0], "splice_end": [8, 8],
@@ -287,10 +288,7 @@ def test_grader_end_to_end_and_pure_sequence_anchors(tmp_path: Path):
     )
     rew = json.loads((out_dir / "reward.json").read_text())
     rep = json.loads((out_dir / "report.json").read_text())
-    expected = ssi_v4_genome_score(
-        {k: v["mean_pearson"] for k, v in rep["families"].items()},
-        {k: v["model"] for k, v in rep["variant_effects"].items()},
-    )
+    expected = ssi_v5_genome_score(rep["families"], rep["variant_effects"])
     assert abs(rew["score"] - expected["score"]) < 1e-12
     assert abs(rew["reward"] - expected["score"]) < 1e-12
     assert abs(rew["signed_score"] - expected["signed_score"]) < 1e-12

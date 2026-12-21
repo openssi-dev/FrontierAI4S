@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score track predictions (and optionally perturbation outputs) with the verifier's own code.
 
-    # Combined V4 two-axis validation score (0.5 * tracks_axis + 0.5 * variants_axis):
+    # Combined V5 two-axis validation score (0.5 * tracks_axis + 0.5 * variants_axis):
     python /workspace/evaluation/score.py --predictions OUT/predictions.zarr \
         --perturbations PERTURB_OUT/perturbations.zarr \
         --labels /workspace/data --split valid --output REPORT_DIR
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scoring import score, ssi_v4_genome_score, validate_predictions  # noqa: E402
+from scoring import score, ssi_v5_genome_score, validate_predictions  # noqa: E402
 from variant_scoring import score_perturbations, validate_perturbations  # noqa: E402
 
 
@@ -32,7 +32,7 @@ def main() -> None:
         "--perturbations",
         type=Path,
         default=None,
-        help="Optional perturbations.zarr to compute the full 0.5*tracks + 0.5*variants SSI V4 score.",
+        help="Optional perturbations.zarr to compute the full 0.5*tracks + 0.5*variants SSI V5 score.",
     )
     parser.add_argument(
         "--variant-labels",
@@ -56,14 +56,14 @@ def main() -> None:
             v_labels = candidate if candidate.is_dir() else (args.labels / "variant_evals")
         validate_perturbations(args.perturbations, pd.read_parquet(v_labels / "public/perturbations.parquet"))
         report["variant_effects"] = score_perturbations(args.perturbations, v_labels)
-        v4 = ssi_v4_genome_score(report["families"], report["variant_effects"])
-        report["ssi_v4"] = v4
+        v5 = ssi_v5_genome_score(report["families"], report["variant_effects"])
+        report["ssi_v5"] = v5
         reward_payload = {
-            "score": v4["score"],
-            "reward": v4["score"],
-            "signed_score": v4["signed_score"],
-            "tracks_axis": v4["tracks_axis"],
-            "variants_axis": v4["variants_axis"],
+            "score": v5["score"],
+            "reward": v5["score"],
+            "signed_score": v5["signed_score"],
+            "tracks_axis": v5["tracks_axis"],
+            "variants_axis": v5["variants_axis"],
             "overall_mean_family_pearson": report["overall_mean_family_pearson"],
         }
     else:
@@ -81,6 +81,8 @@ def main() -> None:
                 **reward_payload,
                 "track_modalities": report["track_modalities"],
                 **{k: v["mean_pearson"] for k, v in report["families"].items()},
+                "splice_site_ap": report["families"]["splice_sites"]["macro_ap"],
+                "splice_site_normalized_ap": report["families"]["splice_sites"]["normalized_ap"],
             },
             indent=2,
         )

@@ -29,11 +29,10 @@ Per example and family, matching the output contract (`/workspace/contract.md`):
 - Dense values are stored as `uint8` codes of `asinh(x)` between per-track `values_lo` and
   `values_hi` (attribute `encoding = "asinh-uint8/v1"`).
 - Contact maps are coded linearly (`linear-uint8/v1`).
-- `baseline/alphagenome-reference/reference/alphagenome_50m/dataset.py` (`_decode`) restores both per example in the
+- `baseline/alphagenome-reference/dataset.py` (`_decode`) restores both per example in the
   data loader.
 
-The round trip keeps per-track Pearson ≥ 0.9997 in `asinh` space. Training the reference on
-quantized and on full-precision targets gave the same validation score within seed noise.
+The round trip keeps per-track Pearson ≥ 0.9997 in `asinh` space.
 Validation targets, and the hidden test targets, are full precision.
 
 ## Splits

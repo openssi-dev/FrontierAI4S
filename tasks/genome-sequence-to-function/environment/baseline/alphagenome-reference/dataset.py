@@ -12,8 +12,12 @@ import torch
 from torch.utils.data import Dataset
 import zarr
 
+from prediction_contract import DENSE_TRACKS
+
 
 def _open_part(path: Path):
+    if path.suffix == ".zarr" and not path.exists() and path.with_suffix(".zarr.zip").is_file():
+        path = path.with_suffix(".zarr.zip")
     if str(path).endswith(".zarr.zip"):
         store = zarr.ZipStore(str(path), mode="r")
         try:
@@ -24,15 +28,9 @@ def _open_part(path: Path):
     return zarr.open_group(str(path), mode="r"), None
 
 
-DENSE_FAMILIES = (
-    "atac",
-    "dnase",
-    "procap",
-    "cage",
-    "rna_seq",
-    "chip_tf",
-    "chip_histone",
-)
+DENSE_FAMILIES = tuple(DENSE_TRACKS)
+
+
 def normalize_splice_positions(value) -> np.ndarray:
     """Normalize Arrow's nested-list representation to the public [4, 512] array."""
 
@@ -63,7 +61,7 @@ class AlphaGenomeDataset(Dataset):
         junction_tracks = pd.read_parquet(self.root / "public/junction_tracks.parquet")
         junction_tracks = junction_tracks.sort_values("tensor_index")
         self.junction_track_halves = torch.from_numpy(
-            junction_tracks.junction_channel_half.to_numpy(np.int64)
+            junction_tracks.junction_channel_half.to_numpy(np.int64, copy=True)
         )
         if include_targets:
             labels_path = self.root / "labels" / f"{split}.parquet"
@@ -201,16 +199,16 @@ class AlphaGenomeDataset(Dataset):
             raise ValueError(f"scoring part ID differs for {row.example_id}")
         result["junction_scoring"] = {
             "donor_position": torch.from_numpy(
-                scoring.donor_position.to_numpy(np.int64)
+                scoring.donor_position.to_numpy(np.int64, copy=True)
             ),
             "acceptor_position": torch.from_numpy(
-                scoring.acceptor_position.to_numpy(np.int64)
+                scoring.acceptor_position.to_numpy(np.int64, copy=True)
             ),
-            "track": torch.from_numpy(scoring.track.to_numpy(np.int64)),
+            "track": torch.from_numpy(scoring.track.to_numpy(np.int64, copy=True)),
             "target_value": torch.from_numpy(
-                scoring.target_value.to_numpy(np.float32)
+                scoring.target_value.to_numpy(np.float32, copy=True)
             ),
-            "valid": torch.from_numpy(scoring.valid.to_numpy(bool)),
+            "valid": torch.from_numpy(scoring.valid.to_numpy(bool, copy=True)),
         }
         result["contact_maps"] = torch.from_numpy(
             self._decode(example, "contact_maps/upper_triangle", asinh=False)
@@ -219,11 +217,3 @@ class AlphaGenomeDataset(Dataset):
             np.asarray(example["contact_maps/mask"], dtype=bool)
         )
         return result
-
-
-def single_example_collate(items):
-    """Keep variable-size event tensors intact; the reference currently trains at batch one."""
-
-    if len(items) != 1:
-        raise ValueError("The compact event loader currently requires batch_size=1")
-    return items[0]

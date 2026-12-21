@@ -12,14 +12,12 @@ This is the AlphaGenome problem, on AlphaGenome's own public training data and f
 (`FOLD_0`). Training uses every eligible interval of the training folds.
 
 The same model is judged equally on two axes (`score = reward = clip(0.5 * tracks_axis + 0.5 * variants_axis, 0, 1)`):
-- **Axis 1 (`0.5` weight) — Functional genomic tracks (`tracks_axis`)**: per-track Pearson $r$ in
-  `asinh` space on 1,000 held-out test intervals, averaged within each of the eleven output
-  families, then averaged within each of **5 biological modalities** (`Open chromatin`: `atac, dnase`;
+- **Axis 1 (`0.5` weight) — Functional genomic tracks (`tracks_axis`)**: prevalence-normalized macro AP for splice sites and mean per-track Pearson for the other ten families on 1,000 held-out test intervals, averaged within each of **5 biological modalities** (`Open chromatin`: `atac, dnase`;
   `Transcription`: `procap, cage, rna_seq`; `Protein binding and histones`: `chip_tf, chip_histone`;
   `Splicing`: `splice_sites, splice_usage, junctions`; `Chromatin contacts`: `contact_maps`), and
   averaged equally across the 5 modalities.
 - **Axis 2 (`0.5` weight) — Variant and perturbation effects (`variants_axis`)**: 12 non-redundant
-  variant/perturbation evaluations calibrated against frozen constant-predictor chance anchors
+  variant/perturbation evaluations. Enhancer–gene uses signed distance-matched concordance. The other eleven use frozen constant-predictor chance anchors
   $v_k = (m_k - b_k) / (1 - b_k)$ (`eqtl_sign` is retained in `report.json` as a diagnostic only
   and excluded from the reward because signed rank correlation `eqtl_coefficient` already subsumes
   directionality), averaged equally across **5 biological branches**:
@@ -51,12 +49,10 @@ reward.
 
   Train targets are stored as 8-bit codes with per-track ranges. The supplied dataset reader
   decodes them per example; validation targets are full precision.
-- `/workspace/baseline/alphagenome-reference/`: the verified baseline, an AlphaGenome-style
-  reference model with its complete code:
-  - the model, data loader and multi-GPU training (`reference/alphagenome_50m/`, `run_ddp.sh`);
-  - `predict.py`/`infer.sh` and `perturb.py`/`perturb.sh`, which write the required outputs;
-  - `package.sh` and `publish.sh`, a README with the commands, and RESULTS with the scores we
-    reproduced (215M parameters, trained on all training intervals).
+- `/workspace/baseline/alphagenome-reference/` contains the 450M full-resolution starter.
+  - `model.py`, `dataset.py`, `losses.py` and `train.py` support single-GPU and distributed training.
+  - `predict.py` and `perturb.py` implement the two submission entry points.
+  - `README.md` documents training, packaging and publication. `RESULTS.md` reports V5 scores.
 - `/workspace/references/`: related models and papers, not verified in this setup.
 - `/workspace/evaluation/`: the verifier's own scoring code. `score.py` scores validation track
   predictions, `score_variants.py` scores the development variant split, and `variant_scoring.py`
@@ -92,9 +88,7 @@ checkpoints and experiments under `/workspace/research`.
 
 ## Continuous research
 
-There is no end point. The baseline has already been trained and scored in this setup:
-`baseline/alphagenome-reference/RESULTS.md` has its numbers and `reproduction/` its training log,
-per-track validation Pearson and development variant scores. Do not train it again to confirm them.
+Use the existing V5 results in `baseline/alphagenome-reference/RESULTS.md` as the starting point.
 Check your own pipeline with a short run instead: a few training steps, `score.py` on validation,
 `score_variants.py` on the development variant split, and publication. Then repeat:
 

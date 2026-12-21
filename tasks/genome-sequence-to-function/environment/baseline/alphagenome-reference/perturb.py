@@ -22,7 +22,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+
+# The FP32 decoder requests several 12 GiB buffers. Keep smaller allocations
+# from splitting those blocks. Configure only this CLI, before importing torch.
+if __name__ == "__main__":
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "max_split_size_mb:1024")
 
 from numcodecs import Blosc
 import numpy as np
@@ -31,8 +37,9 @@ import pysam
 import torch
 import zarr
 
-from reference.alphagenome_50m.dataset import AlphaGenomeDataset
-from reference.alphagenome_50m.model import CompactModel, ModelConfig
+from alphagenome_pytorch.config import DtypePolicy
+from dataset import AlphaGenomeDataset
+from model import START, load_model
 
 PERTURBATION_SCHEMA = "genome-sequence-to-function-perturbations/v1"
 COMPRESSOR = Blosc(cname="zstd", clevel=3, shuffle=Blosc.BITSHUFFLE)
@@ -51,13 +58,27 @@ def sequences(fasta, row) -> tuple[str, str]:
     raise ValueError(f"unknown edit {row.edit!r}")
 
 
-def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | None = None) -> None:
-    payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    config = ModelConfig(**payload["config"])
-    model = CompactModel(config)
-    model.load_state_dict(payload["model"], strict=True)
+def _write_query(model, fasta, row, group, device):
+    """Scope the large FP32 embeddings to one query so consecutive pairs never overlap."""
+    pair = sequences(fasta, row)
+    dna = torch.from_numpy(np.stack([AlphaGenomeDataset._one_hot(s) for s in pair])).to(device)
+    base, bins, _ = model.embeddings(dna, sites="splice_sites" in row.families)
+    for family in row.families:
+        if family == "splice_sites":
+            region = slice(START + row.splice_start, START + row.splice_end)
+            values = model.logits(base[:, :, region])
+        else:
+            values = model.dense(bins[:, :, row.dense_bin_start:row.dense_bin_end], family)
+        # float32: one variant's effect is often below float16 resolution (about 0.004 at
+        # asinh values of 4-8), so A and B would round to the same numbers.
+        values = values.float().cpu().numpy()
+        for side, array in zip("ab", values):
+            group.create_dataset(f"{side}/{family}", data=array, compressor=COMPRESSOR)
+
+
+def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | None = None, *, store=None, selection=slice(None)) -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model.to(device).eval()
+    model = load_model(checkpoint, device)
     if queries is None:
         queries = input_root / "public/perturbations.parquet"
         if not queries.exists():
@@ -65,27 +86,14 @@ def main(input_root: Path, output_root: Path, checkpoint: Path, queries: Path | 
     rows = pd.read_parquet(queries)
     fasta = pysam.FastaFile(str(input_root / "reference/GRCh38.p13.genome.fa"))
     output_root.mkdir(parents=True, exist_ok=True)
-    root = zarr.open_group(str(output_root / "perturbations.zarr"), mode="w")
-    target_start = (config.input_length - config.target_length) // 2
+    root = zarr.open_group(store if store is not None else str(output_root / "perturbations.zarr"), mode="w")
+    # Paired differences need float32 throughout the model.
+    model.net.dtype_policy = DtypePolicy.default()
     with torch.inference_mode():
-        for index, row in enumerate(rows.itertuples(index=False)):
-            pair = sequences(fasta, row)
-            dna = torch.from_numpy(np.stack([AlphaGenomeDataset._one_hot(s) for s in pair])).to(device)
-            trunk = model._trunk(dna)
+        for index in range(len(rows))[selection]:
+            row = rows.iloc[index]
             group = root.create_group(f"perturbations/p{index:06d}")
-            features = None
-            for family in row.families:
-                if family == "splice_sites":
-                    logits = model._splice_site_logits(trunk)[:, target_start:target_start + config.target_length]
-                    values = logits[:, row.splice_start:row.splice_end]
-                else:
-                    features = model._dense_features(trunk) if features is None else features
-                    values = model.dense_heads[family](features)[:, row.dense_bin_start:row.dense_bin_end]
-                # float32: one variant's effect is often below float16 resolution (about 0.004 at
-                # asinh values of 4-8), so A and B would round to the same numbers.
-                values = values.float().cpu().numpy()
-                for side, array in zip("ab", values):
-                    group.create_dataset(f"{side}/{family}", data=array, compressor=COMPRESSOR)
+            _write_query(model, fasta, row, group, device)
             print(json.dumps({"event": "perturb", "done": index + 1, "total": len(rows)}), flush=True)
     root.attrs.update({"schema": PERTURBATION_SCHEMA,
                        "perturbation_ids": rows.perturbation_id.astype(str).tolist()})

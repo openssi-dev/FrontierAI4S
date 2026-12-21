@@ -3,8 +3,7 @@
 A submission is a directory with two executables. Both receive the same read-only `INPUT_ROOT`,
 which holds the pinned reference FASTA (`reference/GRCh38.p13.genome.fa`) and public manifests
 only. Neither receives labels, scoring queries, splice coordinates or targets. Both run offline as
-an unprivileged user on one H100 (80 GB) and share one time budget of 4 hours. The 215M-parameter
-baseline needs about 20 minutes of it (10 for `infer.sh`, 10 for `perturb.sh`).
+an unprivileged user on one H100 (80 GB) and share one time budget of 4 hours.
 
 ## 1. Track prediction: `infer.sh INPUT_ROOT OUTPUT_ROOT`
 
@@ -29,9 +28,12 @@ Splicing outputs are sparse. Usage at a hidden site the model did not list count
 prediction. A hidden junction whose (strand, donor, acceptor) pair was not listed also counts as
 zero. Both stay in the metric. Predictions must be finite; the tree may not exceed 80 GiB.
 
-**Axis 1 (`tracks_axis`, weight `0.5` in `score` / `reward`).** Pearson $r$ per track in `asinh`
-space over valid targets (constant prediction on a varying target = `0.0`), averaged within each of
-the eleven output families, then averaged within each of the **5 `TRACK_GROUPS` modalities**:
+**Axis 1 (`tracks_axis`, weight `0.5` in `score` / `reward`).** V5 pools all windows in a split.
+For each of the four splice-site channels compute average precision (AP), grouping tied scores
+at a single threshold. Subtract channel prevalence and divide by one minus prevalence.
+Average those four normalized values equally. A single-class channel contributes zero.
+The report includes counts, prevalence, AP and Pearson. The ten other families use mean
+per-track Pearson on the existing transformed targets. Average families within each modality.
 - `Open chromatin`: `atac`, `dnase`
 - `Transcription`: `procap`, `cage`, `rna_seq`
 - `Protein binding and histones`: `chip_tf`, `chip_histone`
@@ -69,16 +71,29 @@ and `enhancer_gene`, plus TraitGym's `traitgym_mendelian` and `traitgym_complex`
 split with labels (`/workspace/data/variant_evals/valid`) is scored identically by
 `score_variants.py` (or `score.py --perturbations`).
 
-To form `variants_axis`, each of the 12 non-redundant evaluations (**explicitly excluding
+To form `variants_axis`, each of the 11 evaluations outside enhancer–gene (**explicitly excluding
 `eqtl_sign`**, which is retained in `report.json` as a diagnostic because signed Spearman
 `eqtl_coefficient` already measures directional effect size) is chance-calibrated as
 $v_k = (m_k - b_k) / (1 - b_k)$ using the frozen constant-predictor anchors `GENOME_CONSTANT` in
 `/workspace/evaluation/scoring.py`:
 - `eqtl_causality`: `0.5`, `eqtl_coefficient`: `0.0`
 - `sqtl_causality`: `0.5693860386879731`, `caqtl`: `0.20125786163522014`, `bqtl_spi1`: `0.20040485829959515`
-- `enhancer_gene`: `0.2`
 - `clinvar_noncoding`: `0.20040080160320642`, `clinvar_splice_region`: `0.20040899795501022`, `clinvar_missense`: `0.20366598778004075`, `mfass`: `0.19936708860759494`
 - `traitgym_mendelian`: `0.10182767624020887`, `traitgym_complex`: `0.10012674271229405`
+
+V5 uses signed distance-matched concordance for enhancer–gene. Distance is the absolute
+difference between the integer enhancer midpoint and the input window center (TSS).
+Compare each positive with negatives within a distance ratio of 1.25 (zero only matches
+zero). Award +1 for a higher positive score, −1 for a lower score and 0 for a tie.
+Average over negatives per positive, then over participating positives, separately for
+positives closer to and farther from the TSS. Give both directions equal weight when
+both exist. Exact-distance pairs form a separate estimate, averaged equally with the
+balanced estimate when both exist. Fail if neither estimate exists. Strictly monotone
+distance ranking and constant scores both earn zero. This controls the monotone distance
+prior, while arbitrary non-monotone distance effects can remain.
+
+Report coverage, pair counts, global AP and descriptive AP by distance with left-closed
+boundaries of 0, 10, 50, 100 and 250 kb. The last interval is open-ended.
 
 The 12 calibrated scores are aggregated into **5 equal-weight biological branches**:
 1. `eQTL` = `mean(v["eqtl_causality"], v["eqtl_coefficient"])`

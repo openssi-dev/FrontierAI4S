@@ -196,6 +196,76 @@ def perturbation_scores(name: str, labels: pd.DataFrame, outputs, index: dict[st
     return pd.Series(scores, index=labels.index)
 
 
+def matched_concordance(target, distance, predictions):
+    """Signed concordance within a 1.25-fold distance caliper, balanced by direction."""
+    positive = np.asarray(target) == 1
+    distances = np.asarray(distance, dtype=np.float64)
+    pos = distances[positive, None]
+    neg = distances[None, ~positive]
+    matched = np.maximum(pos, neg) <= 1.25 * np.minimum(pos, neg)
+    nearer = matched & (pos < neg)
+    farther = matched & (pos > neg)
+    equal = matched & (pos == neg)
+    # A single direction alone would reward monotone rankings by construction.
+    eligible = equal.copy()
+    if nearer.any() and farther.any():
+        eligible |= nearer | farther
+    if not eligible.any():
+        raise ValueError("No balanced distance matches")
+
+    def concordance(values):
+        values = np.asarray(values, dtype=np.float64)
+        wins = np.sign(values[positive, None] - values[None, ~positive])
+        # Each participating positive gets one vote per direction.
+        def average(mask):
+            counts = mask.sum(axis=1)
+            keep = counts > 0
+            return float(((wins * mask).sum(axis=1)[keep] / counts[keep]).mean())
+
+        scores = []
+        if nearer.any() and farther.any():
+            scores.append((average(nearer) + average(farther)) / 2)
+        if equal.any():
+            scores.append(average(equal))
+        return float(np.mean(scores))
+
+    return dict(matched_concordance=concordance(predictions),
+                distance_control_concordance=concordance(-distances),
+                scored_positives=int(eligible.any(axis=1).sum()),
+                scored_negatives=int(eligible.any(axis=0).sum()),
+                matched_pairs=dict(nearer=int(nearer.sum()), farther=int(farther.sum()),
+                                   equal=int(equal.sum())))
+
+
+def distance_report(frame, queries):
+    """Report matched concordance plus raw and distance-stratified AP diagnostics."""
+    columns = ["perturbation_id", "edit_start", "edit_end", "input_start"]
+    joined = frame.merge(queries[columns], how="left", on="perturbation_id", validate="many_to_one")
+    if joined[columns].isna().any().any():
+        raise ValueError("Missing enhancer coordinates")
+    midpoint = (joined.edit_start + joined.edit_end) // 2
+    distance = (midpoint - (joined.input_start + 524_288)).abs()
+    joined["proximity"] = -distance
+    bins = [0, 10_000, 50_000, 100_000, 250_000, np.inf]
+    strata = []
+    for lower, upper in zip(bins, bins[1:]):
+        group = joined.loc[(distance >= lower) & (distance < upper)]
+        positives = int(group.target.sum())
+        negatives = len(group) - positives
+        row = dict(start_bp=lower, end_bp=None if np.isinf(upper) else upper,
+                   positives=positives, negatives=negatives)
+        if positives and negatives:
+            prevalence = positives / len(group)
+            for key in ("prediction", "proximity"):
+                ap = float(average_precision_score(group.target, group[key]))
+                row[key + "_ap"] = ap
+                row[key + "_normalized"] = (ap - prevalence) / (1 - prevalence)
+        strata.append(row)
+    return {"distance_only_ap": float(average_precision_score(joined.target, -distance)),
+            "distance_strata": strata,
+            **matched_concordance(joined.target, distance, joined.prediction)}
+
+
 def score_perturbations(perturbation_root: Path, labels_root: Path) -> dict:
     """All variant/perturbation metrics, with the anchors computed on the same rows."""
     outputs = zarr.open_group(str(perturbation_root), mode="r")
@@ -222,6 +292,9 @@ def score_perturbations(perturbation_root: Path, labels_root: Path) -> dict:
             }
         else:
             entry["anchors"] = {"AlphaGenome": metric(name, frame, prediction="alphagenome_prediction")}
+        if name == "enhancer_gene":
+            queries = pd.read_parquet(labels_root / "public/perturbations.parquet")
+            entry.update(distance_report(frame, queries))
         report[name] = entry
     return report
 

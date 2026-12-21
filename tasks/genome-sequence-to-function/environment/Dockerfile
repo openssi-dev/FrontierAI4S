@@ -12,6 +12,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       pysam==0.23.3 zarr==2.18.7 pyyaml==6.0.2 pytest==8.3.5 \
       scipy==1.14.1 scikit-learn==1.5.2
 
+# Provide the full-resolution model offline, including its license for packaging.
+RUN git init /opt/alphagenome-pytorch && \
+    git -C /opt/alphagenome-pytorch fetch --depth=1 https://github.com/genomicsxai/alphagenome-pytorch.git a6e4f9fabb449425ae39e9ed2563acf98d8d2717 && \
+    git -C /opt/alphagenome-pytorch checkout FETCH_HEAD -- src/alphagenome_pytorch LICENSE
+ENV PYTHONPATH=/opt/alphagenome-pytorch/src
+
 WORKDIR /workspace
 COPY contract.md /workspace/contract.md
 COPY data/README.md /workspace/data/README.md
@@ -22,7 +28,6 @@ RUN mkdir -p /workspace/submission /workspace/research \
       /workspace/data/reference /workspace/data/public /workspace/data/metadata \
       /workspace/data/labels /workspace/data/scoring /workspace/data/targets \
       /workspace/data/variant_evals \
-    && chmod 755 /workspace/baseline/*/*.sh \
-      /workspace/baseline/alphagenome-reference/reference/alphagenome_50m/*.sh
+    && chmod 755 /workspace/baseline/*/*.sh
 
 CMD ["sleep", "infinity"]
