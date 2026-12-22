@@ -86,3 +86,23 @@ While `reward.json` outputs `"score"`, `"reward"`, and the nine raw track scores
 - `tracks`: per-track `score`, `targets` (denominator), `finite_targets`, and `missing_or_invalid` counts across all nine FoldBench tracks.
 - `expected_predictions`, `accepted_predictions`, `missing_or_invalid_predictions`, and `invalid_predictions` (per-sample mmCIF validation diagnostics).
 - `label_isolated_sandbox` (`true` in the two-container `main` -> `grader` pipeline) and `suite_manifest_sha256`.
+- `tracks.*.assemblies` counts distinct requests. `diagnostics` lists all weakest modalities,
+  zero-score tracks, effective weights and the maximum raw score change per target.
+
+### Paired comparisons for benchmark maintainers
+
+Run both evaluations in the same pinned scorer image on the same split. Add
+`--paired-scores FILE` to each trusted `grade.py --phase score` command, choosing
+separate private files outside shared volumes. The default run exports neither file.
+Run `python3 compare_scores.py CANDIDATE.json REFERENCE.json` here. Suite manifest
+hashes, grader hashes and target keys must agree. The caller must verify the external
+scorer image. Historical full-suite summary tables cannot serve as inputs.
+
+Positive differences favor the candidate. The tool counts strict track gains and
+reports the range of aggregate differences and strict rank reversals when dropping
+one RNA or DNA monomer target at a time. A singleton track has no such range.
+The exploratory 95% percentile interval uses 2,000 paired assembly bootstrap draws
+(seed 101), keeping all rows of a sampled assembly together across tracks. Draws
+missing a track are excluded and the retained count is reported. Interpret intervals
+cautiously with few assemblies or many excluded draws. This does not test simultaneous
+significance across nine tracks.

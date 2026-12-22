@@ -427,7 +427,7 @@ def capri_acceptable_geometry(row):
             or (irmsd is not None and 0 <= irmsd <= CAPRI_IRMSD))
 
 
-def track_score(track, targets, raw):
+def track_score(track, targets, raw, *, contributions=None):
     expected = {target_key(track, row) for row in targets}
     if len(expected) != len(targets) or not targets:
         raise ValueError(f"Empty or duplicate target rows: {track}")
@@ -445,15 +445,18 @@ def track_score(track, targets, raw):
         if track.startswith("monomer_"):
             value = number(row.get("lddt"))
             valid = value is not None and 0 <= value <= 1
-            total += value if valid else 0
+            points = value if valid else 0
         elif track == "interface_protein_ligand":
             rmsd, pli = number(row.get("rmsd")), number(row.get("lddt-pli"))
             valid = rmsd is not None and rmsd >= 0 and pli is not None and 0 <= pli <= 1
-            total += int(valid and rmsd < 2.0 and pli > 0.8)
+            points = int(valid and rmsd < 2.0 and pli > 0.8)
         else:
             value = number(row.get("dockq_score", row.get("dockq")))
             valid = value is not None and 0 <= value <= 1
-            total += int(valid and value >= DOCKQ_SUCCESS and capri_acceptable_geometry(row))
+            points = int(valid and value >= DOCKQ_SUCCESS and capri_acceptable_geometry(row))
+        total += points
+        if contributions is not None:
+            contributions[key] = points
         finite_count += int(valid)
     return {"score": total / len(targets), "targets": len(targets),
             "finite_targets": finite_count, "missing_or_invalid": len(targets) - finite_count}
@@ -470,6 +473,23 @@ def aggregate_modalities(scores: dict[str, float]) -> tuple[float, dict[str, flo
         raise ValueError("No scored modalities")
     overall = mean(modalities.values())
     return overall, modalities
+
+
+def score_diagnostics(tracks, modalities):
+    weights = {}
+    for names in FOLD_GROUPS.values():
+        present = [name for name in names if name in tracks]
+        for name in present:
+            weights[name] = 1 / len(modalities) / len(present)
+    return {
+        "weakest_modalities": [name for name, score in modalities.items()
+                               if score == min(modalities.values())],
+        "zero_score_tracks": [name for name, row in tracks.items() if row["score"] == 0],
+        "track_weights": weights,
+        "max_score_change_per_target": {
+            name: weight / tracks[name]["targets"] for name, weight in weights.items()
+        },
+    }
 
 
 def run_inference(command, cwd, log, seconds):
@@ -603,6 +623,7 @@ def _score_accepted_predictions(
     output: Path,
     *,
     label_isolated_sandbox: bool,
+    paired_scores=None,
 ):
     evaluation = output / "evaluation"
     algorithm = evaluation / "submission"
@@ -651,12 +672,25 @@ def _score_accepted_predictions(
         "invalid_predictions": invalid,
         "tracks": {},
     }
+    paired = {}
     for track, rows in targets.items():
         suffix = "dockqv2" if track in NA_TRACKS else "ost"
         raw = algorithm / "raw" / f"{track}_{suffix}.csv"
-        report["tracks"][track] = track_score(track, rows, read_csv(raw) if raw.is_file() else [])
+        points = {}
+        metrics = track_score(track, rows, read_csv(raw) if raw.is_file() else [], contributions=points)
+        metrics["assemblies"] = len({key[0] for key in points})
+        report["tracks"][track] = metrics
+        if paired_scores is not None:
+            paired[track] = [[*key, points[key]] for key in sorted(points)]
+    if paired_scores is not None:
+        write_json(paired_scores, {
+            "suite_manifest_sha256": suite_sha,
+            "grader_sha256": sha256_file(Path(__file__)),
+            "tracks": paired,
+        })
     scores = {track: metrics["score"] for track, metrics in report["tracks"].items()}
     overall_score, modalities = aggregate_modalities(scores)
+    report["diagnostics"] = score_diagnostics(report["tracks"], modalities)
     report["modalities"] = modalities
     report["score"] = overall_score
     report["reward"] = overall_score
@@ -782,6 +816,7 @@ def run_score_phase(args):
         invalid,
         args.output,
         label_isolated_sandbox=True,
+        paired_scores=getattr(args, "paired_scores", None),
     )
 
 
@@ -835,7 +870,10 @@ def main():
             required=flag in {"suite", "output"},
         )
     parser.add_argument("--wait-seconds", type=int, default=GRADER_WAIT_SECONDS)
+    parser.add_argument("--paired-scores", type=Path, help="Private output file for paired analysis")
     args = parser.parse_args()
+    if args.paired_scores is not None and args.phase != "score":
+        parser.error("--paired-scores requires --phase score")
 
     if args.phase == "infer":
         for req in ("submission", "features", "sealed"):

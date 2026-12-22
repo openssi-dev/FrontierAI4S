@@ -63,7 +63,20 @@ drop missing values. It reports nine scores on a 0–1 scale:
   the verifier's rules to the raw scorer CSVs.
 - Protein-ligand: fraction with RMSD < 2 Å and lDDT-PLI > 0.8.
 
-It retains full denominators, selects by model ranking rather than native score,
-and does not introduce a new cross-track aggregate. Keep coverage and failure
-reports alongside scores. These are benchmark-visible development results;
-independent replay does not turn them into a blind holdout evaluation.
+Use the five-modality mean defined in the contract for ranking. Keep coverage and
+failure reports alongside all nine scores. These are benchmark-visible development results.
+Independent replay does not turn them into a blind holdout evaluation.
+
+## Inspecting interface successes
+
+Run `python3 audit_structure.py NATIVE.cif PREDICTION.cif` on a validation pair with
+matching label chain, sequence, component and atom IDs. Select one model and conformer
+first and resolve equivalent chain permutations. Ambiguous labels are rejected.
+Coverage uses only observed native heavy atoms, excluding water. Prediction-only atoms
+are counted separately because experimental structures can be incomplete.
+
+Compare the native and predicted counts of interchain heavy-atom pairs within 1.5 Å
+and N–CA or CA–C distances outside 1–2 Å. These are descriptive screens. They do
+not check chirality, all bond types or missing experimental atoms. No threshold affects
+reward. Before adopting any gate, measure false rejections and rescore native structures
+and reference predictions by track with the same scorer.

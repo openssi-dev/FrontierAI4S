@@ -149,8 +149,10 @@ modality before taking the unweighted mean across modalities:
 4. `Protein–nucleic acid`: mean(`interface_protein_rna`, `interface_protein_dna`)
 5. `Protein–ligand`: `interface_protein_ligand`
 
-Each individual track score and the 5-modality breakdown (`modalities`) are reported alongside
-`score` and `reward`, and the research objective is to improve every track, not only the aggregate.
+Improvement on every track is a research goal. Ranking uses the aggregate alone.
+The report includes individual scores, modality scores and weakest modalities.
+Interface success does not certify all-atom completeness or physical validity.
+The submission requirements above apply even when the scorer accepts a structure.
 
 Missing or invalid predictions count as failures, not a smaller benchmark. The
 scorer retains every original target row in its denominator and uses model-

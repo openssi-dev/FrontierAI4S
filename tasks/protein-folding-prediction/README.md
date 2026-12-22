@@ -13,7 +13,7 @@ The prepared release is hosted on [Hugging Face](https://huggingface.co/datasets
 ## Workspace
 
 - The [starting recipe](environment/baseline/starter/README.md) reproduces the Biohub ESMFold2 architecture at 49 million parameters, adapted to the supplied features. It trains from scratch, and its one-epoch run fits within the research budget.
-- The workspace includes a frozen ESMFold2-Fast checkpoint for comparison and analysis, plus [reference architectures and pinned source code](environment/references/README.md). The [verifier notes](tests/README.md) cite the benchmark and scoring papers.
+- The workspace includes a frozen ESMFold2-Fast checkpoint for inspection and historical comparison, plus [reference architectures and pinned source code](environment/references/README.md). The [verifier notes](tests/README.md) cite the benchmark and scoring papers.
 - Use the [development evaluator](environment/evaluation/README.md) on the validation split and follow the [task instructions](instruction.md) and [submission contract](environment/contract.md).
 
 ## Evaluation

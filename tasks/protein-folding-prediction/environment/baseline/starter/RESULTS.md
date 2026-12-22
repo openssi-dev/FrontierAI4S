@@ -18,7 +18,7 @@ numbers below are the full-suite ones; the weights are not shipped, so they were
 | interface_protein_rna | DockQ success | 0.086 | 0.529 | 1.000 |
 | interface_protein_dna | DockQ success | 0.058 | 0.649 | 0.964 |
 | interface_protein_ligand | ligand success | 0.000 | 0.511 | 0.998 |
-| **reward** (unweighted mean) | | **0.037** | **0.545** | 0.985 |
+| **historical flat mean** | | **0.037** | **0.545** | 0.985 |
 
 Interface success also requires CAPRI acceptable geometry (ligand RMSD ≤ 10 Å or interface RMSD
 ≤ 4 Å) since 2026-10-07. An agent package collapsed every chain onto the others: all native
@@ -32,5 +32,5 @@ predates the rule; the starter's interface rates have not been rescored yet.
   checks. The coordinates are near the fold, but the atoms are not chemically valid yet.
 - A one-epoch starter is a floor, not a model. The research objective is to beat the frozen
   ESMFold2-Fast reference on every track with a from-scratch 45M–55M model. That reference
-  checkpoint may be run for analysis, but never copied into a candidate.
+  checkpoint is for inspection and historical comparison only.
 - The ESMFold2-Fast published monomer lDDT is 0.8375; this replay measured 0.822.

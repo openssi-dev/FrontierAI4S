@@ -78,17 +78,13 @@ The ESMC-6B checkpoint is not present. The fixed tensors are ordinary input data
 A candidate may use or ignore them but may not regenerate them by adding ESMC to
 its package.
 
-The ESMFold2-Fast checkpoint at `/workspace/data/models/esmfold2-fast-b28d8ace` is for
-baseline measurement, inspection, and legitimate training-data analysis only.
-Candidate weights must not inherit from it, and the submitted inference package
-must not contain or call it.
-
-The released checkpoint expects an ESMC layer mixture and its own learned
-projection; the task's model-independent final-hidden tensors are not that
-input. Therefore, use the supplied ESMFold2-Fast reference results for direct
-baseline comparison unless genuinely compatible inputs are available. Never
-silently substitute final-hidden features into the released projection and
-report the result as the released baseline.
+The ESMFold2-Fast checkpoint is for inspection and historical comparison only.
+The released protein pipeline needs a learned mixture of multiple ESMC layers before
+projection. The final normalized tensor alone cannot reconstruct it. Neither the backbone
+nor compatible cached representations are provided. This prevents offline replay and
+teacher target generation for protein-containing records. It says nothing about RNA-only
+or DNA-only inference. Train all candidate parameters from scratch and keep teacher weights
+and teacher-only inputs out of submissions.
 
 ## FoldBench validation split
 
@@ -113,3 +109,25 @@ never needs the ESMC checkpoint.
 
 `suite_manifest.json` records the split (its name, the validation fraction and seed). Default run policy is seed 101 and one sample per assembly.
 
+
+### Split sensitivity
+
+Counts from the pinned suite using the defaults in `split_suite.py`. Each pair gives
+target rows / distinct assemblies. Assemblies can appear in multiple tracks. The last
+column divides the track's reward weight by its test row count, assuming one row
+changes from 0 to 1 and all others stay fixed.
+
+| Track | Validation | Test | Weight | Max test score change |
+| --- | ---: | ---: | ---: | ---: |
+| monomer_protein | 10 / 10 | 324 / 324 | 1/5 | 0.000617 |
+| monomer_rna | 3 / 3 | 12 / 12 | 1/10 | 0.008333 |
+| monomer_dna | 2 / 2 | 12 / 12 | 1/10 | 0.008333 |
+| interface_protein_protein | 18 / 10 | 261 / 229 | 1/15 | 0.000255 |
+| interface_antibody_antigen | 17 / 10 | 155 / 103 | 1/15 | 0.000430 |
+| interface_protein_peptide | 10 / 10 | 41 / 41 | 1/15 | 0.001626 |
+| interface_protein_rna | 19 / 10 | 51 / 39 | 1/10 | 0.001961 |
+| interface_protein_dna | 19 / 10 | 311 / 180 | 1/10 | 0.000322 |
+| interface_protein_ligand | 10 / 10 | 548 / 544 | 1/5 | 0.000365 |
+
+A single test RNA or DNA monomer has about 33 times the leverage of one protein–protein
+interface row. Treat small validation differences with particular caution.
