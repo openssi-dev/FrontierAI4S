@@ -11,7 +11,7 @@
   },
   "controlled": {
     "repo_id": "openssi-dev/brain-computer-interface-decoding-private",
-    "revision": "1672c0343a719761fea07b2590cfe4214000b957",
+    "revision": "f3fa77c0cab264521d5caa4595939e0abe8ac644",
     "manifest_sha256": "ab3f17adfaf6ced401918fb45b327d8771cc22f6c5a1dd0aa463298d6a2703a4",
     "tracks": [
       "faced",

@@ -63,7 +63,7 @@ case "$task" in
       "python environment/data/materialize.py --output $root --roles development verifier && python environment/data/materialize.py --output $root --roles grader"
     data=$root; private=$root/grader ;;
   natural-disease-progression)            # credentialed HF release (MIMIC-IV terms), then re-split
-    rev=f7da2d06295f1ed614de0ceb5619b3f72dbaedd7
+    rev=53f0a9413fa2045ffd2b6f6b5df915849bdf9faa
     inbox "huggingface_hub>=1.0" "hf download openssi-dev/natural-disease-progression-private --repo-type dataset --revision $rev --local-dir $root/release"
     $DOCKER build -q -f "$t/tests/Dockerfile" --target grader -t ndp-grader "$t"
     $DOCKER run --rm --network none -v "$root/release:/source:ro" -v "$t:/task:ro" -v "$root:/out" ndp-grader \

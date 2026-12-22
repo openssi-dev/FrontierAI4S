@@ -14,7 +14,7 @@ From the repository root, with an authorized `HF_TOKEN` and the runner configure
 runner/prepare.sh natural-disease-progression /data/natural-disease-progression
 ```
 
-The runner downloads the [pinned longitudinal-v2 release](https://huggingface.co/datasets/openssi-dev/natural-disease-progression-private/tree/f7da2d06295f1ed614de0ceb5619b3f72dbaedd7)
+The runner downloads the [pinned longitudinal-v2 release](https://huggingface.co/datasets/openssi-dev/natural-disease-progression-private/tree/53f0a9413fa2045ffd2b6f6b5df915849bdf9faa)
 and runs [`build_heldout_split.py`](build_heldout_split.py). It writes the two runtime trees below
 and records their locations in the runner's task environment file.
 

@@ -49,7 +49,7 @@ python environment/data/download.py longitudinal "$SOURCE_ROOT/longitudinal"
 
 An approved account can also obtain the processed TUEV inputs from the
 [controlled dataset snapshot](https://huggingface.co/datasets/openssi-dev/brain-computer-interface-decoding-private)
-at revision `1672c0343a719761fea07b2590cfe4214000b957`. To check a complete download
+at revision `f3fa77c0cab264521d5caa4595939e0abe8ac644`. To check a complete download
 against the release manifest, run `python environment/data/verify_hf_release.py DOWNLOAD_DIR`.
 The [CBraMod source snapshot](cbramod_reference/README.md) documents the upstream preprocessing
 and retains the MIT license. The source importer consumes the processed files.
