@@ -149,3 +149,25 @@ def test_uncapped_feedback_caches_duplicates_and_only_returns_reward(tmp_path, m
     (experiment / "manifest.json").write_text('{"role":"test"}')
     with pytest.raises(ValueError, match="validation views"):
         feedback.serve(queue, simulation, experiment, ledger, timeout=60, once=True)
+
+
+@pytest.mark.parametrize("mode", [None, "auto", "combined", "experimental", "simulation"])
+def test_harbor_mode_requires_measurements_unless_simulation_requested(tmp_path, mode):
+    entry = Path(__file__).with_name("test.sh")
+    python = tmp_path / "python3"
+    python.write_text('#!/bin/sh\necho "$@"\n')
+    python.chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "PDE_SURROGATE_VERIFIER_DATA": str(tmp_path)}
+    if mode:
+        env["PDE_EVALUATION_MODE"] = mode
+    result = subprocess.run(["bash", entry], env=env, capture_output=True, text=True)
+    if mode != "simulation":
+        assert result.returncode == 2 and "manifest.json" in result.stderr
+    else:
+        assert result.returncode == 0 and "--mode simulation" in result.stdout
+    manifest = tmp_path / "experimental/test/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}")
+    result = subprocess.run(["bash", entry], env=env, capture_output=True, text=True, check=True)
+    expected = "combined" if mode in (None, "auto") else mode
+    assert f"--mode {expected} " in result.stdout

@@ -101,7 +101,7 @@ clamped at `VRMSE_max = 10`. The case score is the mean over channels and
 steps; the dataset score is the mean over its cases; datasets form four groups
 (`ape2d` for the 16-family pretraining corpus `ape2d/*`, `pdearena` for
 `pdearena/navier_stokes_2d`, `well/active_matter`, and
-`well/turbulent_radiative_layer_2D`); the score (`reward`) is the unweighted
+`well/turbulent_radiative_layer_2D`); the simulation score is the unweighted
 mean over the four groups of
 
 ```text
@@ -144,6 +144,10 @@ faults are distinguishable from model quality.
 
 
 ## Experimental observations
+
+The combined reward is `0.8 * simulation_score + 0.2 * experimental_score`.
+The experimental score applies the same R to the mean of the four measured dataset
+VRMSEs, reducing errors only over valid observations.
 
 Experimental entries use the `experimental/` dataset namespace and carry `original_dataset`
 and `observation_scenario` aliases. Each input supplies the observed `fields`, `field_units`,

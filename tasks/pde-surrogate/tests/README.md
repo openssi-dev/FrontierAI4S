@@ -1,8 +1,8 @@
 # Verifier
 
 Harbor runs `test.sh` in the separate verifier environment. The evaluation wrapper calls
-`main_verifier.py` for the original held-out simulation cases from `/private/data`. It also
-evaluates the measured cohort when `/private/data/experimental/test/manifest.json` is present.
+`main_verifier.py` for the original held-out simulation cases from `/private/data`. Combined mode requires
+`/private/data/experimental/test/manifest.json`. Missing measurements fail setup.
 Bubblewrap or an unprivileged runner uid isolates inference from the held-out targets. The
 container runs offline. The default inference limit is four hours and includes the determinism
 check. `PDE_SURROGATE_INFERENCE_TIMEOUT_SECONDS` and `PDE_SURROGATE_SPLIT_MANIFEST` override the

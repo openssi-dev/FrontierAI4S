@@ -58,6 +58,10 @@ fi
 budget_enabled || timeout_args=(--agent-timeout "$agent_timeout")
 mkdir -p "$EVAL_ROOT/trials" "$EVAL_ROOT/research/$name"
 submit_options=()
+if [[ $task == pde-surrogate ]]; then
+  source "$HARNESS_DIR/pde_feedback.sh"
+  start_pde_feedback
+fi
 if [ -n "${FRONTIER_SUBMIT_SOCKET_DIR:-}" ]; then
   submit_options+=(-e "FRONTIER_SUBMIT_SOCKET_DIR=$FRONTIER_SUBMIT_SOCKET_DIR"
     -v "$FRONTIER_SUBMIT_SOCKET_DIR:$FRONTIER_SUBMIT_SOCKET_DIR:ro")

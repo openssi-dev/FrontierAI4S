@@ -1,4 +1,30 @@
-# CNextU-net: reproduced results
+# CNextU-Net
+
+## Combined protocol
+
+An original PDEArena checkpoint and its normalization metadata are required
+for a new replay. Use the best validation checkpoint through epoch 124
+(epoch 120 in the historical run) for the 0.3447 comparison. Keep the
+full 200-epoch selection separate. The package uses persistence on measured
+cases, so its measured component should match the persistence control.
+The learned package has not yet been replayed under the combined protocol.
+
+In the default development image, mount the original run at `/run-source`,
+the converted dataset metadata at `/dataset` and the package directory at
+`/packages`. Set `CHECKPOINT` to the selected path relative to the run.
+
+```bash
+set -eu
+cd /workspace/baseline/cnext_unet
+python3 package.py --run /run-source --checkpoint "${CHECKPOINT:?select the original checkpoint}" \
+  --dataset-dir /dataset --dataset-name pdearena/navier_stokes_2d \
+  --out /packages/cnext_unet
+```
+
+See the [original training recipe](README.md) and
+[two-split replay](../README.md#combined-baseline-replay).
+
+## Historical simulation results
 
 The recipe in `README.md` was run from scratch on PDEArena Navier-Stokes on one H100, in the task's
 development image with the pinned `the_well` source. All 200 epochs took 10.1 h, about 3 minutes

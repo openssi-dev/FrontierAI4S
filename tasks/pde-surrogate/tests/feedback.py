@@ -25,7 +25,7 @@ def reply(path, payload):
     pending.replace(path)
 
 
-def serve(queue, simulation, experiment, ledger, timeout, once=False, scratch=None):
+def serve(queue, simulation, experiment, ledger, timeout, once=False, scratch=None, enable=False):
     queue, simulation, experiment, ledger = (p.resolve() for p in (queue, simulation, experiment, ledger))
     operator_roots = (simulation, experiment, ledger)
     if any(p.is_relative_to(queue) or queue.is_relative_to(p) for p in operator_roots):
@@ -41,12 +41,15 @@ def serve(queue, simulation, experiment, ledger, timeout, once=False, scratch=No
     reports = ledger / "reports"
     reports.mkdir(mode=0o700, exist_ok=True)
     inbox, responses = queue / "inbox", queue / "responses"
-    if not (responses / "enabled").is_file():
+    if not enable and not (responses / "enabled").is_file():
         raise ValueError("validation mailbox is disabled")
     with (ledger / "broker.lock").open("a") as guard, sqlite3.connect(ledger / "results.db") as db:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db.execute("CREATE TABLE IF NOT EXISTS results (identity TEXT, package TEXT, reply TEXT, "
                    "PRIMARY KEY(identity, package))")
+        if enable:
+            evaluate.verified_mode(simulation, experiment, ledger)
+            (responses / "enabled").touch()
         while True:
             for request in sorted(inbox.iterdir()):
                 response = responses / (request.name + ".json")
@@ -100,5 +103,6 @@ if __name__ == "__main__":
         parser.add_argument("--" + arg, type=Path, required=arg != "scratch")
     parser.add_argument("--timeout", type=float, default=14400)
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--enable", action="store_true", help="signal readiness after validation checks")
     args = parser.parse_args()
-    serve(args.queue, args.simulation, args.experiment, args.ledger, args.timeout, args.once, args.scratch)
+    serve(args.queue, args.simulation, args.experiment, args.ledger, args.timeout, args.once, args.scratch, args.enable)

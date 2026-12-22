@@ -11,8 +11,8 @@ package with the published recipe:
 
 It is one model per dataset, as in the paper, so it is a per-dataset reference rather than a
 cross-dataset model. Its package serves PDEArena Navier-Stokes. Other 3-channel datasets also
-pass through the model, and datasets with another channel count get persistence. It reaches
-reward 0.3447, the best measured VRMSE on PDEArena (`RESULTS.md`).
+pass through the model, and datasets with another channel count get persistence. The epoch-120 checkpoint
+scored 0.3447 on simulation with PDEArena VRMSE 0.2968 (`RESULTS.md`).
 
 Everything it needs is in this image:
 
@@ -50,6 +50,26 @@ python3 package.py --run /workspace/research/cnext_unet/runs/<run directory> \
   datasets; nothing else about the recipe changes.
 - The published batch size fits in 40 GB only with `+model.gradient_checkpointing=true`. This
   changes memory and speed, not the optimization.
+
+## Three-GPU starter run
+
+After conversion, run from this directory on a machine with three BF16-capable CUDA GPUs.
+The distributed entry point loads normalized frames into host memory per process.
+Allow 32 GiB of host RAM per worker during initialization.
+
+```bash
+dataset=/workspace/research/cnext_unet/well-pdearena_navier_stokes_2d
+run=/workspace/research/cnext_unet/ddp
+torchrun --standalone --nproc-per-node=3 train_pdearena.py --data "$dataset" --out "$run" --epochs 200 --batch 64
+python3 package.py --run "$run" --checkpoint best.pt --dataset-dir "$dataset" \
+  --dataset-name pdearena/navier_stokes_2d --out /workspace/submission
+```
+
+The global batch of 64 splits into 22/21/21 samples. Gradient contributions are
+weighted by sample count. This variant uses BF16 autocast, five warm-up epochs,
+cosine decay and validation on all one-step windows. `best.pt` minimizes validation
+MSE. Repeating the command resumes at the next epoch from `latest.pt`. Replay the
+same best package on both splits using the [combined protocol](../README.md).
 
 ## Measured inputs
 

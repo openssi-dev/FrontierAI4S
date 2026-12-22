@@ -2,7 +2,7 @@
 
 A deliberately small, architecture-neutral model that exercises the whole loop in this workspace:
 train, publish, replay. **It is not a target to beat, and it is not where a serious attempt
-should start.** It reaches reward 0.3127, just above persistence (0.2827) and the spatial-mean
+should start.** Its historical simulation reward was 0.3127, just above persistence (0.2827) and the spatial-mean
 predictor (0.3105) (`RESULTS.md`). Its job is to prove the contract end to end and to give you
 something that already trains and publishes while you build the real model.
 

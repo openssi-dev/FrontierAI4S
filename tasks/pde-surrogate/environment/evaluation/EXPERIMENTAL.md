@@ -1,17 +1,8 @@
 # Experimental evaluation
 
-Run these commands from the task directory. Use the original [release and materialization tools](../data/MATERIALIZE.md)
-to prepare `TASK_DATA_DIR` for development and `TASK_PRIVATE_DIR` for verification.
-In a separate operator Python environment with [pinned preprocessing dependencies](../data/requirements-experiment.txt),
-prepare the measurements and the simulation validation windows.
-
-```bash
-python3 environment/data/prepare_experiments.py "$OPERATOR_DIR/experimental" \
-  --sources "$OPERATOR_DIR/measurement-cache"
-python3 environment/data/prepare_validation.py "$TASK_DATA_DIR" "$OPERATOR_DIR/simulation-validation"
-mkdir -p "$TASK_PRIVATE_DIR/experimental"
-cp -R "$OPERATOR_DIR/experimental/test" "$TASK_PRIVATE_DIR/experimental/"
-```
+The [runner preparation command](../data/MATERIALIZE.md) stages all required views.
+For manual baseline replays, set `OPERATOR_DIR` to `TASK_PRIVATE_DIR` or copy
+`experimental/` and `simulation-validation/` from it into a separate operator directory.
 
 The [experimental lock](../data/experiments.lock.json) records archive and processed-file checksums,
 acquisition roles, and the exact evaluation indices. The experimental data are evaluation-only.
@@ -21,8 +12,9 @@ the agent workspace.
 
 ## Verification modes
 
-Harbor selects combined evaluation when the mounted experimental test manifest is present and simulation
-evaluation otherwise. Set `PDE_EVALUATION_MODE` explicitly to require a mode. For an operator run inside
+Harbor requires combined scoring by default. A missing test manifest stops the run.
+Select `PDE_EVALUATION_MODE=simulation` explicitly for historical simulation replays.
+For an operator run inside
 the verifier container, mount inputs read-only under `/private` and use `--network none`.
 
 ```bash
@@ -64,15 +56,19 @@ historical replay omit `--reuse-simulation` and provide simulation data. New pac
 
 ## Continuous validation
 
-Create a per-run mailbox with `inbox` and `responses` directories and a marker named
-`responses/enabled`. Point `TASK_FEEDBACK_INBOX` and `TASK_FEEDBACK_RESPONSES` in the runner
-environment at those absolute paths. The response mount is read-only for the agent. In a separate
-offline verifier container, mount the mailbox at `/queue`, the two validation views under
-`/private`, and a private writeable report directory at `/ledger`.
+The standard runner starts a separate CPU broker before agent startup. It mounts only
+the two validation views, checks their pinned manifests and isolation, and creates the
+readiness marker. Each trial has its own inbox, read-only response directory and
+private cache. The runner stops the broker when the trial exits.
+
+For manual operation, mount separate mailbox directories at `/queue/inbox` and
+`/queue/responses` in an offline verifier container. Bind the same directories using
+`TASK_FEEDBACK_INBOX` and `TASK_FEEDBACK_RESPONSES` on the development side.
+Provide private writable space for `/ledger` and evaluation scratch.
 
 ```bash
-python3 /tests/feedback.py --queue /queue --ledger /ledger \
-  --simulation /private/simulation-validation --experiment /private/experimental-validation
+python3 /tests/feedback.py --enable --queue /queue --ledger /ledger \
+  --simulation /private/simulation --experiment /private/experimental
 ```
 
 Agents request validation with `python3 /workspace/evaluation/request_feedback.py /workspace/submission`.
