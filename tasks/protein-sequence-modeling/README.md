@@ -10,6 +10,8 @@ The revised suite uses ProteinGym, FLIP2 and eight retained PEER tasks. It provi
 
 The repository ships preparation code, and users obtain the data from the original sources. [runner/prepare.sh](../../runner/prepare.sh) converts the source archives and builds the pretraining corpus. See the [materialization guide](environment/data/MATERIALIZE.md) for the pinned UniRef50 release and manual setup.
 
+The [UniRef50 audit](environment/data/UNIREF_AUDIT.md) compares exact and similarity-based overlap across all eleven tasks.
+
 ## Workspace
 
 - The [starting recipe](environment/baseline/starter/README.md) reproduces the ESM-2 8M architecture from random initialization. It pretrains on UniRef50, fine-tunes jointly on all eleven tasks, and selects a checkpoint on `tune`. The recipe budgets 11 hours of training on one GPU.
