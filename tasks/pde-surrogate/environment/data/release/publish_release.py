@@ -18,7 +18,7 @@ import hashlib
 import json
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 BLOCK = 8 * 1024 * 1024
 CARD = """---
 license: other

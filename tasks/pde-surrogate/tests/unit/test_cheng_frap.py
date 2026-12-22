@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("PIL")
-DATA = Path(__file__).resolve().parents[1] / "environment" / "data"
+DATA = Path(__file__).resolve().parents[2] / "environment" / "data"
 sys.path.insert(0, str(DATA))
 from cheng_frap import CONTEXT, SCENARIO, observe, prepare_record
 from files import read_json

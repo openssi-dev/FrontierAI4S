@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-DATA = Path(__file__).resolve().parent
+DATA = Path(__file__).resolve().parents[1]
 EVALUATION = DATA.parent / "evaluation"
 sys.path.insert(0, str(EVALUATION))
 from files import hash_file, read_json

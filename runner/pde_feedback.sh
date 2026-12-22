@@ -24,7 +24,7 @@ start_pde_feedback() {
     --mount "type=bind,src=$mailbox,dst=/queue" \
     --mount "type=bind,src=$private/simulation-validation,dst=/private/simulation,readonly" \
     --mount "type=bind,src=$private/experimental/validation,dst=/private/experimental,readonly" \
-    "$image" python3 /tests/feedback.py --queue /queue --ledger /ledger \
+    "$image" python3 /tests/feedback/broker.py --queue /queue --ledger /ledger \
     --simulation /private/simulation --experiment /private/experimental --enable)
   trap 'stop_pde_feedback' EXIT
   for attempt in {1..60}; do

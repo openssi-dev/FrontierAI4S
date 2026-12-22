@@ -1,10 +1,12 @@
 """Training pools from the split manifest: windows of 4 context frames + 1 target, per dataset."""
 import json
 import random
+import sys
 from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evaluation"))
 from pde_io import family_of, read_window, trajectory_length
 
 

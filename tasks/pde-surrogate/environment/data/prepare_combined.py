@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import prepare_validation
+from simulation import prepare_validation
 from experimental import ROLES, audit_pair, open_record
 from files import hash_file, read_json
 
@@ -17,7 +17,7 @@ def prepare(root):
     simulation = private / "simulation-validation"
     lock = read_json(DATA / "experiments.lock.json")
     if not measured.exists():
-        subprocess.run([sys.executable, str(DATA / "prepare_experiments.py"), str(measured),
+        subprocess.run([sys.executable, str(DATA / "experimental" / "prepare_experiments.py"), str(measured),
                         "--sources", str(root / "measurement-cache")], check=True)
     audit_pair(measured / "validation", measured / "test", lock["experimental"])
     for role in ROLES:

@@ -43,7 +43,7 @@ n_params = sum(v.numel() for v in torch.load(run / "weights.pt", map_location="c
     **training_declaration(),
     "selection": "last checkpoint; the starter has no validation loop and selects nothing",
     "pretrained_assets": []}, indent=1))
-(sub / "README.md").write_text("# Starter submission\n\nChannel-shared U-Net trained by `environment/baseline/starter/train.py` "
+(sub / "README.md").write_text("# Starter submission\n\nChannel-shared U-Net trained by `environment/baseline/small_unet/train.py` "
                                f"on {len(trained_on)} datasets ({', '.join(trained_on)}); see config.json for the run "
                                "configuration. Model selection: none, the last checkpoint is shipped. "
                                "`bash infer.sh INPUT_DIR OUTPUT_DIR`.\n")

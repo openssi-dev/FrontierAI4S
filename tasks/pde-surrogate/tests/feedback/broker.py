@@ -5,13 +5,15 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import evaluate
 from files import hash_file, read_json
-from legacy import package_id
-from main_verifier import seal_package
+from verifier.legacy import package_id
+from verifier.simulation import seal_package
 from provenance import validate_submission
 
 TICKET = re.compile("[0-9a-f]{32}")

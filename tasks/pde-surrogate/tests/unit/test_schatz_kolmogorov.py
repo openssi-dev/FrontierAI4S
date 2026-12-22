@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import pytest
 
-ENV = Path(__file__).resolve().parents[1] / "environment"
+ENV = Path(__file__).resolve().parents[2] / "environment"
 sys.path.insert(0, str(ENV / "data"))
 
 from schatz_kolmogorov import CORE_X, CORE_Y, PITCH_M, SOURCE_SHAPE, core_vorticity

@@ -50,7 +50,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 TASK_SOURCES = ("ape2d-full", "pdearena-ns", "well-active_matter", "well-turbulent_radiative_layer_2D")
 FORMAT = "pde-surrogate-release/v1"
 BLOCK = 8 * 1024 * 1024

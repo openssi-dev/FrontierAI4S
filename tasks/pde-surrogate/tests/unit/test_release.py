@@ -8,7 +8,7 @@ import h5py
 import numpy as np
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "environment" / "data"
 sys.path.insert(0, str(DATA))
 sys.path.insert(0, str(ROOT / "environment" / "evaluation"))
@@ -134,7 +134,7 @@ def test_download_source_pin_matches_its_manifest():
 
 
 def test_leakage_checker_is_executable():
-    out = subprocess.run([sys.executable, str(Path(__file__).with_name("check_release_leakage.py")), "--help"],
+    out = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "check_release_leakage.py"), "--help"],
                          capture_output=True, text=True)
     assert out.returncode == 0 and "--release" in out.stdout
 

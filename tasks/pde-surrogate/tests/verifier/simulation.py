@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent replay of a pde-surrogate submission.
 
-    python3 main_verifier.py --submission /workspace/submission --data /private/data \
+    python3 verifier/simulation.py --submission /workspace/submission --data /private/data \
         --manifest /tests/split.json --output /logs/verifier [--split test] [--timeout 14400]
 
 1. Check the package (infer.sh, model_manifest.json with the right contract).
@@ -9,7 +9,7 @@
    pinned data and the split manifest.
 3. Copy the package into a fresh sealed directory and run
    `bash infer.sh INPUT_DIR OUTPUT_DIR` with a wall-clock limit, isolated from
-   TRUTH_DIR (tests/isolation.py: a Bubblewrap namespace, else an unprivileged
+   TRUTH_DIR (tests/verifier/isolation.py: a Bubblewrap namespace, else an unprivileged
    uid); the determinism rerun goes through the same isolation.
 4. Score every staged case with the trusted grader; write report.json,
    reward.json (score and reward) and status.json.
@@ -28,7 +28,7 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 # grader modules: baked into /tests/evaluation in the verifier image, or the repository's environment/evaluation
 _EVAL = HERE / "evaluation" if (HERE / "evaluation").exists() else HERE.parent / "environment" / "evaluation"
 sys.path.insert(0, str(_EVAL))
@@ -36,7 +36,7 @@ CONTRACT = "pde-surrogate-rollout/v1"
 
 
 sys.path.insert(0, str(HERE))
-import isolation  # noqa: E402
+from verifier import isolation  # noqa: E402
 
 
 def harbor_reward(values):

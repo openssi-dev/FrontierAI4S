@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 
 import evaluate
-import feedback
+from feedback import broker as feedback
 from files import hash_file, read_json, write_json
-from legacy import simulation_group, verify_report
+from verifier.legacy import simulation_group, verify_report
 from provenance import TRAINING_LOCK, validate_manifest
 from score import CONTRACT, reward_from_vrmse, score
 
@@ -153,7 +153,7 @@ def test_uncapped_feedback_caches_duplicates_and_only_returns_reward(tmp_path, m
 
 @pytest.mark.parametrize("mode", [None, "auto", "combined", "experimental", "simulation"])
 def test_harbor_mode_requires_measurements_unless_simulation_requested(tmp_path, mode):
-    entry = Path(__file__).with_name("test.sh")
+    entry = Path(__file__).resolve().parents[1] / "test.sh"
     python = tmp_path / "python3"
     python.write_text('#!/bin/sh\necho "$@"\n')
     python.chmod(0o755)

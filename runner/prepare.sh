@@ -31,7 +31,7 @@ case "$task" in
     data=$root/public; private=$root/labels ;;
   pde-surrogate)
     # Only publish the environment after both evaluation roles have been staged.
-    inbox "huggingface_hub==0.36.2 -r environment/data/requirements-experiment.txt" '
+    inbox "huggingface_hub==0.36.2 -r environment/data/experimental/requirements-experiment.txt" '
       set -eu
       materializer=environment/data/materialize.py
       split=environment/data/split.json

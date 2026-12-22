@@ -9,7 +9,7 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-DATA = Path(__file__).resolve().parent
+DATA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DATA.parent / "evaluation"))
 from experimental import ROLES, SCHEMA as EXPERIMENT_SCHEMA, audit_pair, open_record
 from files import hash_file, read_json, write_json
@@ -53,7 +53,7 @@ def acquire_measurements(root, profiles, workers):
     frames = {f"{pair['well']}_{name}.tif": sha
               for pair in frap["source_pairs"].values() for name, sha in pair["sha256"].items()}
     if any(not (samples / name).is_file() for name in frames):
-        subprocess.run([sys.executable, str(DATA / "fetch_cheng_frap.py"), str(root / "frap")], check=True)
+        subprocess.run([sys.executable, str(DATA / "experimental" / "fetch_cheng_frap.py"), str(root / "frap")], check=True)
     for name, sha in frames.items():
         if digest(samples / name) != sha:
             raise ValueError(f"incorrect FRAP source checksum for {name}")

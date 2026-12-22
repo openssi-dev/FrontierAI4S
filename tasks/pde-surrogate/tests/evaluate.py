@@ -12,11 +12,10 @@ import time
 import h5py
 import numpy as np
 
-import main_verifier as simulation
-import isolation
+from verifier import isolation, simulation
 from experimental import stage as stage_experiments
 from files import hash_file, read_json, write_json
-from legacy import load_receipt, package_id
+from verifier.legacy import load_receipt, package_id
 from provenance import TRAINING_LOCK, validate_submission
 from score import CONTRACT, EPS, VRMSE_MAX, load_prediction, reward_from_vrmse, score
 
@@ -224,7 +223,7 @@ def verify(args):
                     raise ValueError("combined test requires the complete simulation split")
                 verified_mode(args.simulation_data)
                 simulation_output = args.output if args.mode == "simulation" else args.output / "simulation"
-                subprocess.run([sys.executable, str(HERE / "main_verifier.py"), "--submission", str(sealed),
+                subprocess.run([sys.executable, str(HERE / "verifier/simulation.py"), "--submission", str(sealed),
                                 "--data", str(args.simulation_data), "--manifest", str(args.manifest),
                                 "--split", args.split, "--output", str(simulation_output),
                                 "--work", str(root / "simulation"), "--timeout", str(args.timeout)], check=True)

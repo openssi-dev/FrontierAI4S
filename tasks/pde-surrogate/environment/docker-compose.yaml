@@ -34,7 +34,7 @@ services:
       - feedback-inbox:/workspace/feedback/inbox
       - feedback-responses:/workspace/feedback/responses:ro
     healthcheck:
-      test: ["CMD-SHELL", "test -f /workspace/data/release-receipt.json && test -f /workspace/data/materialize-receipt.json && test -d /workspace/baseline/starter && python3 -c 'import torch, h5py'"]
+      test: ["CMD-SHELL", "test -f /workspace/data/release-receipt.json && test -f /workspace/data/materialize-receipt.json && test -f /workspace/baseline/cnext_unet/train_pdearena.py && python3 -c 'import torch, h5py'"]
       interval: 10s
       timeout: 30s
       retries: 3

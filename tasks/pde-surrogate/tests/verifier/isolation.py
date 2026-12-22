@@ -16,11 +16,11 @@ Three modes, tried in this order:
                 protein-sequence-modeling's verifier uses, and the one the integrator has reproduced
                 under Docker; it hides only what root-only permissions hide, so the verifier data
                 must sit under a root-only directory too (tests/docker-compose.yaml mounts it at
-                /private/data inside a 0700 /private) and main_verifier.py refuses to run the
+                /private/data inside a 0700 /private) and verifier/simulation.py refuses to run the
                 package when runner_can_reach() says the runner could read the data or the truth.
                 It does not cut the network: the compose overlay sets network_mode: none.
   "subprocess"  neither is possible (not root, no namespaces). The package sees the verifier's
-                work directory, which holds the held-out targets, so main_verifier.py refuses to
+                work directory, which holds the held-out targets, so verifier/simulation.py refuses to
                 score unless the operator sets PDE_SURROGATE_ALLOW_NO_ISOLATION=1, and then marks
                 the result untrusted.
 

@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def _referenced_scripts():
     """Every .py a committed document tells a reader to run, resolved to a path in this task."""
-    docs = [ROOT / "README.md", ROOT / "environment" / "data" / "MATERIALIZE.md", ROOT / "tests" / "README.md"]
+    docs = [ROOT / "README.md", ROOT / "environment" / "data" / "MATERIALIZE.md", ROOT / "tests" / "README.md", ROOT / "tests" / "OPERATOR.md"]
     docs += list((ROOT / "environment").rglob("README.md"))
     found = set()
     for d in docs:
@@ -25,7 +25,7 @@ def _referenced_scripts():
 
 
 # Include data entry points and all documented commands. Libraries are exercised by their callers.
-SCRIPTS = sorted({*(p for p in (ROOT / "environment" / "data").glob("*.py") if "__main__" in p.read_text()),
+SCRIPTS = sorted({*(p for p in (ROOT / "environment" / "data").rglob("*.py") if "__main__" in p.read_text()),
                   *_referenced_scripts()})
 
 

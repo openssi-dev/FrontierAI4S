@@ -193,7 +193,7 @@ def from_release(dest: Path, verify_only: bool, plan: bool, subtree: str = ""):
         return
 
     # Members are stored as "<subtree>/<source>/<path>", but every reader in this task expects the
-    # materialization layout, "<dest>/<source>/<path>" (make_cases.py, baseline/starter/data.py, the direct
+    # materialization layout, "<dest>/<source>/<path>" (make_cases.py, baseline/small_unet/data.py, the direct
     # path of this script). Strip the subtree, and where a train head and an eval tail share a
     # destination, merge them back into the whole upstream file so the result is indistinguishable
     # from a direct materialization. An agent host asks for --subtree train and gets the head alone.

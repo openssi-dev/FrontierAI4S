@@ -6,10 +6,10 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "environment" / "evaluation"))
-import main_verifier as mv  # noqa: E402
+from verifier import simulation as mv  # noqa: E402
 import score as S  # noqa: E402
 
 BOUNDS = ROOT / "environment" / "evaluation" / "score_bounds.json"
@@ -25,7 +25,7 @@ def test_bounds_file_is_well_formed():
 
 def test_obsolete_normalised_score_removed_from_main_verifier():
     assert not hasattr(mv, "normalised")
-    src = (ROOT / "tests" / "main_verifier.py").read_text(encoding="utf-8")
+    src = (ROOT / "tests" / "verifier/simulation.py").read_text(encoding="utf-8")
     assert "normalised_score" not in src
 
 

@@ -37,13 +37,13 @@ for KdV. Validation and test use independent acquisition parents. The
 The [pinned Hugging Face release](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate)
 contains the derived files for the split. Use [runner/prepare.sh](../../runner/prepare.sh) and
 follow the [data preparation guide](environment/data/MATERIALIZE.md) to complete both data
-directories from the pinned upstream sources. The [experimental setup](environment/evaluation/EXPERIMENTAL.md) describes the fifth group and evaluation modes.
+directories from the pinned upstream sources. The [experimental setup](tests/OPERATOR.md) describes the fifth group and evaluation modes.
 
 ## Workspace
 
 - [CNextU-Net](environment/baseline/cnext_unet/README.md) is the starting recipe.
   It trains on PDEArena Navier-Stokes and uses persistence for experimental inputs.
-- [Small U-Net](environment/baseline/starter/README.md) exercises training, packaging and replay.
+- [Small U-Net](environment/baseline/small_unet/README.md) exercises training, packaging and replay.
   The [released-model references](environment/references/released_models.md) and the papers below
   provide further comparisons. Submissions must use randomly initialized weights.
 - [Development evaluation](environment/evaluation/README.md) builds validation rollouts and uses
@@ -72,7 +72,7 @@ h5py 3.15.1 and Bubblewrap isolation. Validation covered 585 simulation and
 Every inference call exited successfully, all windows scored, and both
 components passed exact replay on the verifier's determinism subsets.
 The small U-Net ran on one RTX A6000 with native PyTorch 2.14.0+cu126.
-See the [training and replay commands](environment/baseline/starter/RESULTS.md).
+See the [training and replay commands](environment/baseline/small_unet/RESULTS.md).
 
 | Split | Predictor | Simulation | Real-world | Combined |
 | --- | --- | ---: | ---: | ---: |
@@ -90,8 +90,8 @@ scores differ.
 
 Both controls’ test simulation scores match the historical values to four decimal
 places (0.2827 and 0.3105, respectively). Combined rewards use unrounded
-components. See the [reproduction commands](environment/baseline/README.md#combined-baseline-replay)
-and the historical [starter](environment/baseline/starter/RESULTS.md) and
+components. See the [reproduction commands](tests/OPERATOR.md#combined-baseline-replay)
+and the historical [starter](environment/baseline/small_unet/RESULTS.md) and
 [CNextU-Net](environment/baseline/cnext_unet/RESULTS.md) runs.
 
 ### Historical simulation-only references
@@ -124,7 +124,7 @@ Set up the runner, agent credentials, and `EVAL_ROOT` using the
 [repository evaluation guide](../../EVALUATING.md). From the repository root, prepare both simulation and
 experimental views and launch a trial. The runner starts an offline validation broker for
 the trial and stops it on exit. See the [data guide](environment/data/MATERIALIZE.md)
-and [feedback protocol](environment/evaluation/EXPERIMENTAL.md).
+and [feedback protocol](tests/OPERATOR.md).
 
 ```bash
 runner/prepare.sh pde-surrogate /data/pde-surrogate

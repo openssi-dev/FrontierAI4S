@@ -9,7 +9,7 @@ import h5py
 import numpy as np
 import pytest
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 TASK = HERE.parent
 sys.path.insert(0, str(TASK / "environment" / "evaluation"))
 import score as S  # noqa: E402
@@ -117,7 +117,7 @@ def test_manifests_are_consistent_with_lock():
 
 
 def test_starter_infer_sh_is_a_bash_script():
-    assert subprocess.run(["bash", "-n", str(TASK / "environment" / "baseline" / "starter" / "infer.sh")]).returncode == 0
+    assert subprocess.run(["bash", "-n", str(TASK / "environment" / "baseline" / "small_unet" / "infer.sh")]).returncode == 0
     assert subprocess.run(["bash", "-n", str(HERE / "test.sh")]).returncode == 0
 
 
@@ -149,7 +149,7 @@ def test_split_excludes_the_upstream_duplicate_family():
 
 
 def test_starter_pools_refuse_a_missing_pool_file(tmp_path):
-    sys.path.insert(0, str(TASK / "environment" / "baseline" / "starter"))
+    sys.path.insert(0, str(TASK / "environment" / "baseline" / "small_unet"))
     from data import Pools
     manifest = tmp_path / "split.json"
     manifest.write_text(json.dumps({"pools": {"train": [{"source": "ape2d-full", "dataset": "ape2d/burgers",

@@ -63,12 +63,13 @@ def plan(task):
     data = task / "environment/data"
     if not (data / "MATERIALIZE.md").is_file():
         raise ValueError("missing materialization guide")
-    # Include release pins and the actual top-level installation scripts.
+    # Include release pins and the installation scripts, including nested helpers.
     inputs = [script, RUNNER / "Dockerfile.prepare"]
-    inputs.extend(sorted(p for p in data.iterdir() if p.suffix in (".json", ".py", ".sh", ".txt") and p.is_file()))
+    inputs.extend(sorted(p for p in data.rglob("*") if p.suffix in (".json", ".py", ".sh", ".txt") and p.is_file()))
     digest = hashlib.sha256()
     for path in inputs:
-        digest.update(path.name.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+        name = path.relative_to(data).as_posix() if path.is_relative_to(data) else path.name
+        digest.update(name.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
     return dict(track=task.name, version=tomllib.loads((task / "task.toml").read_text())["task"]["version"],
                 recipe_sha256=digest.hexdigest(), access=ACCESS.get(task.name),
                 guide=f"tasks/{task.name}/environment/data/MATERIALIZE.md",

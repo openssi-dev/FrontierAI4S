@@ -14,11 +14,11 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 TASK = HERE.parent
 sys.path.insert(0, str(HERE))
-import isolation  # noqa: E402
-VERIFIER = HERE / "main_verifier.py"
+from verifier import isolation  # noqa: E402
+VERIFIER = HERE / "verifier/simulation.py"
 PY = sys.executable
 
 
@@ -203,15 +203,16 @@ def test_reward_json_has_score_and_reward_without_stale_normalised_score():
         st = json.loads((root / "out" / "status.json").read_text())
         assert st["inference"]["isolation"] in ("bwrap", "uid", "subprocess")
         assert st["determinism"].get("isolation") == st["inference"]["isolation"], "the rerun must use the same isolation"
-        # the image layout: main_verifier.py beside an evaluation/ directory, no ../environment
+        # the image layout: verifier/simulation.py beside an evaluation/ directory, no ../environment
         image = root / "tests"; (image / "evaluation").mkdir(parents=True)
-        for name in ("main_verifier.py", "isolation.py"):
+        (image / "verifier").mkdir()
+        for name in ("verifier/simulation.py", "verifier/isolation.py"):
             shutil.copy(HERE / name, image / name)
         (image / "evaluation").mkdir(exist_ok=True)
         for name in ("score.py", "make_cases.py", "pde_io.py", "score_bounds.json"):
             shutil.copy(TASK / "environment" / "evaluation" / name, image / "evaluation" / name)
         probe = subprocess.run(
-            [sys.executable, "-c", "import main_verifier as m; from score import reward_from_vrmse; assert not hasattr(m, 'normalised'); print(reward_from_vrmse(0.1))"],
+            [sys.executable, "-c", "from verifier import simulation as m; from score import reward_from_vrmse; assert not hasattr(m, 'normalised'); print(reward_from_vrmse(0.1))"],
             cwd=image, capture_output=True, text=True,
         )
         assert probe.returncode == 0 and probe.stdout.strip(), probe.stderr[-500:]
@@ -261,7 +262,7 @@ PY
 @pytest.mark.parametrize("namespace", [True, False], ids=["as-selected", "no-namespace"])
 def test_determinism_rerun_cannot_read_the_first_calls_home(monkeypatch, namespace):
     """A package that caches its first-call predictions in HOME and replays them must not pass the rerun:
-    every call gets an empty HOME/TMPDIR (main_verifier.run_call). Bubblewrap gives each call a fresh
+    every call gets an empty HOME/TMPDIR (simulation.run_call). Bubblewrap gives each call a fresh
     /home/runner anyway; the uid and plain-subprocess modes share the verifier's filesystem, so the
     second case forces them (uid as root, else the opt-in untrusted mode)."""
     if not namespace:

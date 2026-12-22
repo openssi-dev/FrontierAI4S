@@ -7,7 +7,7 @@ array shape inferred from the byte size. Trajectory counts are inferred, not
 read, so they are cross-checked against the exact float32 payload size and the
 file is rejected if the size is not consistent with an integer count.
 
-Run with network access:  python3 build_sources_lock.py [--out sources.lock.json]
+Run with network access:  python3 release/build_sources_lock.py [--out sources.lock.json]
 """
 import argparse
 import json
@@ -116,7 +116,7 @@ def canonical_ape(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(Path(__file__).with_name("sources.lock.json")))
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "sources.lock.json"))
     args = ap.parse_args()
     lock = {"schema": "pde-surrogate-sources-lock/v1", "sources": []}
     problems = []

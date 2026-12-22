@@ -39,7 +39,7 @@ the requested lead times and output shape. For KdV, keep the single transverse s
   - the four datasets are mounted read-only next to them.
 - `/workspace/baseline/cnext_unet/` is the starting recipe. Train from scratch on PDEArena.
   Its historical simulation-only reward was 0.3447. The package uses persistence for measurements.
-- `/workspace/baseline/starter/` provides a small U-Net for pipeline checks.
+- `/workspace/baseline/small_unet/` provides a small U-Net for pipeline checks.
 - `/workspace/references/`: released-model replays and a literature audit, not verified here.
 - `/workspace/evaluation/`: the verifier's scorer. Use it on the simulation valid pools
   (`make_valid_cases.py`, `score.py`). Submit a frozen package for combined validation with

@@ -7,7 +7,7 @@ FROM pytorch/pytorch:2.14.0-cuda12.6-cudnn9-runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_BREAK_SYSTEM_PACKAGES=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 # Bubblewrap isolates inference from the held-out targets when the container may create user
 # namespaces (tests/docker-compose.yaml grants that); the `runner` uid is the fallback boundary
-# when it may not. Both are in tests/isolation.py.
+# when it may not. Both are in tests/verifier/isolation.py.
 RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 runner
 # the same pinned runtime as the development image (the contract promises the package this runtime);
@@ -15,7 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap && r
 COPY environment/runtime/requirements.txt environment/runtime/constraints.txt /opt/runtime/
 RUN grep -vE "^(torch==|#)" /opt/runtime/requirements.txt > /opt/runtime/req-notorch.txt && \
     pip install --no-cache-dir -c /opt/runtime/constraints.txt -r /opt/runtime/req-notorch.txt
-COPY tests/main_verifier.py tests/isolation.py tests/test.sh tests/evaluate.py tests/legacy.py tests/feedback.py /tests/
+COPY tests/test.sh tests/evaluate.py /tests/
+COPY tests/verifier/*.py /tests/verifier/
+COPY tests/feedback/broker.py /tests/feedback/
 COPY environment/evaluation/score.py environment/evaluation/make_cases.py environment/evaluation/pde_io.py \
      environment/evaluation/score_bounds.json environment/evaluation/experimental.py \
      environment/evaluation/files.py environment/evaluation/provenance.py /tests/evaluation/

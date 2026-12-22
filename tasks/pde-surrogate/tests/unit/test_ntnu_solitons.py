@@ -7,7 +7,7 @@ import h5py
 import numpy as np
 import pytest
 
-ENV = Path(__file__).resolve().parents[1] / "environment"
+ENV = Path(__file__).resolve().parents[2] / "environment"
 sys.path.insert(0, str(ENV / "data"))
 
 from files import hash_file, write_json

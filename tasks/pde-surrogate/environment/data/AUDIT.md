@@ -19,7 +19,7 @@ published as an artifact, (c) small enough to materialize selectively, and
 
 ## 2. Pinned sources (`sources.lock.json`)
 
-`build_sources_lock.py` regenerates the lock from the Hugging Face API. Each
+`release/build_sources_lock.py` regenerates the lock from the Hugging Face API. Each
 HDF5 file carries its byte size, upstream LFS SHA-256, split, and a trajectory
 count **inferred from the byte size**; `materialize.py` reads the true count
 from each downloaded file and records it in a receipt.

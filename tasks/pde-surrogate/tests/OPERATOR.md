@@ -1,10 +1,10 @@
 # Experimental evaluation
 
-The [runner preparation command](../data/MATERIALIZE.md) stages all required views.
+The [runner preparation command](../environment/data/MATERIALIZE.md) stages all required views.
 For manual baseline replays, set `OPERATOR_DIR` to `TASK_PRIVATE_DIR` or copy
 `experimental/` and `simulation-validation/` from it into a separate operator directory.
 
-The [experimental lock](../data/experiments.lock.json) records archive and processed-file checksums,
+The [experimental lock](../environment/data/experiments.lock.json) records archive and processed-file checksums,
 acquisition roles, and the exact evaluation indices. The experimental data are evaluation-only.
 The test verifier receives the 15-window test role. The validation broker receives the 19-window
 validation role and the 585 simulation validation windows. Keep operator data and reports outside
@@ -40,7 +40,7 @@ For a frozen historical submission, the operator authenticates its original arch
 with schema `pde-surrogate-legacy-receipt/v1`. Record its HTTPS `archive` URL, `package_sha256`
 (the sealed file and executable-bit fingerprint from `legacy.package_id`),
 `simulation_manifest_sha256`, `simulation_scorer_sha256` (the original grader digest in
-[`legacy.py`](../../tests/legacy.py)), and `report_sha256`. The verifier requires the operator-pinned
+[`legacy.py`](verifier/legacy.py)), and `report_sha256`. The verifier requires the operator-pinned
 receipt hash and checks the canonical case IDs, forecast lengths, and all four group scores.
 
 ```bash
@@ -52,7 +52,7 @@ python3 /tests/evaluate.py --mode combined --reuse-simulation \
 
 The reuse run performs inference on the 15 measured windows and its determinism subset. For a full
 historical replay omit `--reuse-simulation` and provide simulation data. New packages follow the
-[current manifest contract](../contract.md).
+[current manifest contract](../environment/contract.md).
 
 ## Continuous validation
 
@@ -67,7 +67,7 @@ For manual operation, mount separate mailbox directories at `/queue/inbox` and
 Provide private writable space for `/ledger` and evaluation scratch.
 
 ```bash
-python3 /tests/feedback.py --enable --queue /queue --ledger /ledger \
+python3 /tests/feedback/broker.py --enable --queue /queue --ledger /ledger \
   --simulation /private/simulation --experiment /private/experimental
 ```
 
@@ -88,7 +88,7 @@ docker run --rm --gpus all --network none --entrypoint bash \
   -v "$TASK_DATA_DIR/ape2d-full:/workspace/data/ape2d-full:ro" \
   -v "$OPERATOR_DIR/smoke:/smoke" pde-surrogate-dev -ec '
     python3 -c "import neuralop, pdetransformer, scipy, the_well, torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name())"
-    cd /workspace/baseline/starter
+    cd /workspace/baseline/small_unet
     python3 train.py --data /workspace/data --manifest /workspace/data/split.json \
       --out /smoke/starter --datasets ape2d/burgers --steps 2 --batch 1 --width 8 --crop 32 --device cuda
     python3 publish.py /smoke/starter /smoke/submission
@@ -104,3 +104,46 @@ docker run --rm --gpus all --network none \
     python3 -c "import json; r=json.load(open(\"/smoke/replay/report.json\"))[\"experimental\"]; assert r[\"n_cases\"] == 15 and r[\"n_failed\"] == 0 and r[\"determinism_passed\"]"
   '
 ```
+
+## Combined baseline replay
+
+Run from the task directory with a fresh operator output directory. Follow the setup above to prepare the measured cohorts
+and simulation validation inputs. Use the complete upstream verifier view for
+test staging. Keep that view outside the development container.
+
+```bash
+set -eu
+mkdir -p "$OPERATOR_DIR/packages"
+for control in persistence mean; do
+  python3 environment/baseline/controls/control.py package "$control" "$OPERATOR_DIR/packages/$control"
+done
+python3 environment/evaluation/make_cases.py --data "$TASK_PRIVATE_DIR" \
+  --manifest environment/data/split.json --split test --context-frames 4 \
+  --input "$OPERATOR_DIR/simulation-test/input" --truth "$OPERATOR_DIR/simulation-test/truth"
+```
+
+For learned baselines, publish the [small U-Net](../environment/baseline/small_unet/RESULTS.md) and
+[CNextU-Net](../environment/baseline/cnext_unet/RESULTS.md) into separate package directories.
+Use the same frozen package for both splits. In the official verifier image,
+mount the operator inputs and packages read-only at `/private/replay` and
+provide a writable `/logs` directory. Run the following in Bash.
+
+```bash
+set -eu
+for name in persistence mean starter cnext_unet; do
+  for role in validation test; do
+    python3 /tests/evaluate.py --mode combined --split "$role" \
+      --submission "/private/replay/packages/$name" \
+      --staged-simulation "/private/replay/simulation-$role" \
+      --experiment "/private/replay/experimental/$role" \
+      --output "/logs/$name-$role"
+  done
+done
+```
+
+For the native CPU control replay, use `tests/evaluate.py` from the task
+directory, replace `/private/replay` and `/logs` with the operator directory,
+and select only `persistence mean`. The verifier checks each staged index
+against the pinned split. Check both component reports for zero failed cases,
+successful inference exit codes and `determinism_passed`. Compare only the
+test `simulation_score` with the historical four-group reward.

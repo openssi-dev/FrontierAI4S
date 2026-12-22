@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from .__main__ import main
-from .plan import RUNNER, TASKS, bindings
+from .plan import RUNNER, TASKS, bindings, plan
 from .store import DATA, PRIVATE
 
 BUNDLED = "tokamak-magnetic-control"
@@ -45,6 +45,24 @@ class DataTests(unittest.TestCase):
             dest.mkdir(parents=True, exist_ok=True)
             (dest / "payload").write_bytes(b"input")
         return f"TASK_DATA_DIR={directory}/data\nTASK_PRIVATE_DIR={directory}/private\n"
+
+    def test_nested_preparation_helpers_affect_recipe(self):
+        task = self.root / "pde-surrogate"
+        for name in ("environment", "tests"):
+            (task / name).mkdir(parents=True)
+            (task / name / "docker-compose.yaml").write_text("services: {}")
+        (task / "task.toml").write_text('[task]\nversion = "1"')
+        data = task / "environment/data"
+        helper = data / "experimental" / "prepare.py"
+        helper.parent.mkdir(parents=True)
+        (data / "MATERIALIZE.md").touch()
+        helper.write_text("v = 1")
+        original = plan(task)["recipe_sha256"]
+        helper.write_text("v = 2")
+        self.assertNotEqual(original, plan(task)["recipe_sha256"])
+        helper.write_text("v = 1")
+        helper.parent.rename(data / "simulation")
+        self.assertNotEqual(original, plan(task)["recipe_sha256"])
 
     def test_plan_all_no_side_effects(self):
         with patch("subprocess.run", side_effect=AssertionError):

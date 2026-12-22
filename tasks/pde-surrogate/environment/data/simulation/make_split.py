@@ -18,7 +18,7 @@ import argparse
 import json
 from pathlib import Path
 
-LOCK = Path(__file__).with_name("sources.lock.json")
+LOCK = Path(__file__).resolve().parents[1] / "sources.lock.json"
 CONTEXT = 4
 K = {"ape2d": 26, "well": 30, "pdearena": 10}
 K_LONG = 96

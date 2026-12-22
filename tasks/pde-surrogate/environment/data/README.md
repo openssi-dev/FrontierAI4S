@@ -20,7 +20,7 @@ own reader, `/workspace/evaluation/pde_io.py`.
 ## Pinned sources
 
 All sources are Hugging Face datasets pinned to a full commit SHA in
-[`sources.lock.json`](sources.lock.json); `build_sources_lock.py` regenerates
+[`sources.lock.json`](sources.lock.json); `release/build_sources_lock.py` regenerates
 the lock from the API. See [`AUDIT.md`](AUDIT.md) for how each source relates
 to its paper and public code.
 

@@ -35,10 +35,10 @@ source "$OPERATOR_DIR/venv/bin/activate"
 python -m pip install numpy==2.4.6 h5py==3.16.0
 python -m pip install --index-url https://download.pytorch.org/whl/cu126 torch==2.14.0+cu126
 export CUDA_VISIBLE_DEVICES="${GPU_UUID:?}" OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1
-python environment/baseline/starter/train.py --device cuda --data "$TASK_DATA_DIR" \
+python environment/baseline/small_unet/train.py --device cuda --data "$TASK_DATA_DIR" \
   --manifest environment/data/split.json --out "$OPERATOR_DIR/train" \
   --steps 30000 --batch 8 --width 32 --crop 128 --lr 1e-3 --seed 0
-python environment/baseline/starter/publish.py "$OPERATOR_DIR/train" "$OPERATOR_DIR/submission"
+python environment/baseline/small_unet/publish.py "$OPERATOR_DIR/train" "$OPERATOR_DIR/submission"
 for role in validation test; do
   python tests/evaluate.py --mode combined --split "$role" \
     --submission "$OPERATOR_DIR/submission" --scratch /tmp \
@@ -47,7 +47,7 @@ for role in validation test; do
 done
 ```
 
-See [staging instructions](../README.md#combined-baseline-replay) for both splits.
+See [staging instructions](../../../tests/OPERATOR.md#combined-baseline-replay) for both splits.
 
 ### Historical H100 recipe
 
@@ -59,14 +59,14 @@ directory at `/workspace/research`.
 ```bash
 set -eu
 python3 -c 'import torch; assert torch.cuda.device_count() == 1 and "H100" in torch.cuda.get_device_name(0)'
-cd /workspace/baseline/starter
+cd /workspace/baseline/small_unet
 python3 train.py --device cuda --data /workspace/data --manifest /workspace/data/split.json \
   --out /workspace/research/starter --steps 30000 --batch 8 --width 32 \
   --crop 128 --lr 1e-3 --seed 0
 python3 publish.py /workspace/research/starter /packages/starter
 ```
 
-Run the [two-split replay](../README.md#combined-baseline-replay) with this
+Run the [two-split replay](../../../tests/OPERATOR.md#combined-baseline-replay) with this
 last-step package. Compare the held-out simulation component with 0.3127.
 
 ## Historical simulation results

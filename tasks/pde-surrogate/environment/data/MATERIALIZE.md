@@ -27,7 +27,7 @@ Add `$data_root` to `MOUNT_ROOTS` if it is outside `EVAL_ROOT`.
   against the lock on repeat runs. Use a fresh root to replace an incompatible split.
 
 For an existing complete `agent` and `verifier-upstream` layout, install
-[the preprocessing pins](requirements-experiment.txt) and run
+[the preprocessing pins](experimental/requirements-experiment.txt) and run
 `python3 environment/data/prepare_combined.py "$data_root"` from the task directory.
 
 ## Sources and file layout
@@ -48,3 +48,9 @@ Each file lands under its source directory, for example `ape2d-full/<name>.hdf5`
 `well-active_matter/data/train/<name>.hdf5`. The agent's entrypoint checks that any shared
 corpus files in its mount contain only training and validation trajectories. See
 [upstream licenses and attribution](UPSTREAM_LICENSES.md) for usage terms.
+
+## Preparation code
+
+Run `materialize.py` and `prepare_combined.py` from this directory or use the runner above.
+The shared manifests and locks live beside them. `simulation/` builds splits and validation windows,
+`experimental/` prepares measured cohorts, and `release/` builds and publishes pinned data releases.

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import isolation  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from verifier import isolation  # noqa: E402
 
 bwrap_only = pytest.mark.skipif(not isolation.bwrap_available(), reason="bubblewrap unavailable")
 

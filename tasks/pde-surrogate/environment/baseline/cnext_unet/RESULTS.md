@@ -22,7 +22,7 @@ python3 package.py --run /run-source --checkpoint "${CHECKPOINT:?select the orig
 ```
 
 See the [original training recipe](README.md) and
-[two-split replay](../README.md#combined-baseline-replay).
+[two-split replay](../../../tests/OPERATOR.md#combined-baseline-replay).
 
 ## Historical simulation results
 

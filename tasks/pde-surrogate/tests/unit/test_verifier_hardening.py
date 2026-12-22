@@ -17,10 +17,10 @@ import h5py
 import numpy as np
 import pytest
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "environment" / "evaluation"))
-import isolation  # noqa: E402
+from verifier import isolation  # noqa: E402
 from score import open_package_h5  # noqa: E402
 from test_verifier_failures import PERSIST, make_package, make_source, run_verifier  # noqa: E402
 
@@ -126,7 +126,7 @@ def test_a_deeply_nested_manifest_name_is_recorded_not_fatal():
 
 
 def test_the_sealed_copy_is_not_writable_by_others_and_has_no_set_id_bits(tmp_path):
-    from main_verifier import seal_package
+    from verifier.simulation import seal_package
     sub = tmp_path / "sub"; (sub / "open").mkdir(parents=True)
     (sub / "infer.sh").write_text("exit 0\n"); os.chmod(sub / "infer.sh", 0o4777)
     (sub / "open" / "state.txt").write_text("x"); os.chmod(sub / "open" / "state.txt", 0o666); os.chmod(sub / "open", 0o1777)

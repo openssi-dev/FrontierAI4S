@@ -1,4 +1,4 @@
-# Baseline: starter (channel-shared U-Net)
+# Small U-Net for pipeline checks
 
 A deliberately small, architecture-neutral model that exercises the whole loop in this workspace:
 train, publish, replay. **It is not a target to beat, and it is not where a serious attempt
@@ -28,7 +28,7 @@ turbulent layer.
   swaps it into `SUBMISSION_DIR` with one rename.
 
 ```bash
-cd /workspace/baseline/starter
+cd /workspace/baseline/small_unet
 # smoke: one small dataset, a few minutes
 python3 train.py --data /workspace/data --manifest /workspace/data/split.json \
   --datasets well/turbulent_radiative_layer_2D --max-windows-per-traj 4 \
@@ -49,4 +49,4 @@ Known weaknesses you can address:
 
 ## Measured inputs
 
-The shared starter normalizes measured inputs from the supplied context. KdV retains the singleton output axis. The internal network extends that axis for pooling. The publisher validates the final provenance manifest in staging before replacing the live package.
+The small U-Net normalizes measured inputs from the supplied context. KdV retains the singleton output axis. The internal network extends that axis for pooling. The publisher validates the final provenance manifest in staging before replacing the live package.
