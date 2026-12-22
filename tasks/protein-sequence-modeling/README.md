@@ -26,9 +26,11 @@ Each task gets a signed skill score based on balanced accuracy, three-state seco
 | --- | ---: |
 | Trivial control | 0.000 |
 | ESM-2 8M starting recipe, two-seed accuracy-proxy estimate | 0.537 |
-| PEER specialists, strongest existing 11-task metric-matched portfolio on the same test set | 0.613 |
+| PEER specialist portfolio (historical leaderboard reference) | 0.613 |
 
 The leaderboard maps the trivial control to 0, the frontier reference to 0.5, and the metric’s best value to 1.
+
+The [reference audit](https://github.com/openssi-dev/FrontierAI4S/issues/12) is open. The published task scores reproduce the rounded aggregate, but the sources for fluorescence, fold classification, yeast PPI and human PPI still need verification. Treat 0.613 as the calibration point for this task set until the model variants, test splits and metrics are documented.
 
 ## Running
 
