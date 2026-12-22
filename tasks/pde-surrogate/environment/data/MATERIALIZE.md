@@ -26,6 +26,12 @@ Add `$data_root` to `MOUNT_ROOTS` if it is outside `EVAL_ROOT`.
 - `measurement-cache/` holds the source downloads. Existing staged roles are checked
   against the lock on repeat runs. Use a fresh root to replace an incompatible split.
 
+The Fisher MDCK and Cheng FRAP Zenodo archives are downloaded from the
+[pinned Hugging Face mirror](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate/tree/afd79f396a7f8b864e16a29e93c67f39f83160c4).
+Preparation verifies both archives by SHA-256 and checks the four extracted FRAP images against
+the experimental lock. A fresh cache needs about 1.28 GB for the two archives. Existing verified
+archives and extracted images are reused.
+
 For an existing complete `agent` and `verifier-upstream` layout, install
 [the preprocessing pins](experimental/requirements-experiment.txt) and run
 `python3 environment/data/prepare_combined.py "$data_root"` from the task directory.
