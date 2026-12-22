@@ -1,4 +1,4 @@
-# Starter U-Net
+# Small U-Net smoke baseline
 
 ## Combined protocol on one RTX A6000
 
@@ -89,7 +89,7 @@ Scale, for comparison (same protocol):
 | --- | ---: |
 | persistence (repeat the last frame) | 0.2827 |
 | spatial mean of the last frame | 0.3105 |
-| starter (this directory) | 0.3127 |
+| Small U-Net (this directory) | 0.3127 |
 | CNextU-net baseline (`../cnext_unet/RESULTS.md`) | 0.3447 |
 | exact continuation | 1.0 |
 

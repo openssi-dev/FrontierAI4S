@@ -1,28 +1,39 @@
-# CNextU-Net
+# CNextU-Net starter results
 
-## Combined protocol
+## Combined evaluation
 
-An original PDEArena checkpoint and its normalization metadata are required
-for a new replay. Use the best validation checkpoint through epoch 124
-(epoch 120 in the historical run) for the 0.3447 comparison. Keep the
-full 200-epoch selection separate. The package uses persistence on measured
-cases, so its measured component should match the persistence control.
-The learned package has not yet been replayed under the combined protocol.
+| Split | Simulation | Measured | Combined | Simulation windows | Measured windows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Validation | 0.366786 | 0.356294 | **0.364687** | 585 | 19 |
+| Test | 0.347956 | 0.350299 | **0.348425** | 1,085 | 15 |
 
-In the default development image, mount the original run at `/run-source`,
-the converted dataset metadata at `/dataset` and the package directory at
-`/packages`. Set `CHECKPOINT` to the selected path relative to the run.
+The verifier weights unrounded simulation and measured scores by 0.8 and
+0.2 respectively. Both splits used the same frozen submission. All 1,704
+windows scored, every inference call exited successfully and all four
+component replays passed the verifier's determinism checks under Bubblewrap.
 
-```bash
-set -eu
-cd /workspace/baseline/cnext_unet
-python3 package.py --run /run-source --checkpoint "${CHECKPOINT:?select the original checkpoint}" \
-  --dataset-dir /dataset --dataset-name pdearena/navier_stokes_2d \
-  --out /packages/cnext_unet
-```
+## Checkpoint selection
 
-See the [original training recipe](README.md) and
-[two-split replay](../../../tests/OPERATOR.md#combined-baseline-replay).
+The [three-A6000 run](README.md#reproduce-the-three-gpu-run) completed
+200 epochs. Recorded epoch times totalled 5 h 9 min, excluding conversion,
+packaging and replay. Checkpoint selection minimized PDEArena one-step
+validation MSE across 2,000 windows. Combined rewards were computed after
+selection and played no part in choosing the checkpoint.
+
+| Epoch | Training MSE | Validation MSE | Use |
+| --- | ---: | ---: | --- |
+| 199 | 0.001222543 | 0.001626256 | Selected `best.pt` |
+| 200 | 0.001219890 | 0.001640487 | Final training state |
+
+The recorded verifier submission SHA-256 was
+`ff4a71cf6e7d145c1da3c962f01e9dee5f66fe16e30181a8307e25d0e697d35b`. This identifies the evaluated package.
+Fresh training runs can produce different weights. No weights are distributed.
+
+Follow the [training and packaging commands](README.md) and the
+[operator replay](../../../tests/OPERATOR.md#combined-baseline-replay).
+The original run used staged windows. The replay uses the corresponding
+simulation indices and measured manifests pinned by the
+[experimental lock](../../data/experiments.lock.json).
 
 ## Historical simulation results
 

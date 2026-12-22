@@ -22,6 +22,7 @@ datasets' masked VRMSE. Each group maps its mean VRMSE v to
 | Persistence | 0.296204 |
 | Spatial mean of the last frame | 0.311055 |
 | Channel-shared U-Net | 0.302760 |
+| CNextU-Net (official starter) | 0.348425 |
 | Exact continuation | 1.0 |
 
 The strongest released models (PDE-Transformer) reach corpus VRMSE 0.34 to 0.42 but transfer
@@ -38,7 +39,7 @@ the requested lead times and output shape. For KdV, keep the single transverse s
   - `split.json` is the trajectory-level split into train and valid pools and held-out cases;
   - the four datasets are mounted read-only next to them.
 - `/workspace/baseline/cnext_unet/` is the starting recipe. Train from scratch on PDEArena.
-  Its historical simulation-only reward was 0.3447. The package uses persistence for measurements.
+  Its Combined validation reward was 0.364687. The package uses persistence for measurements.
 - `/workspace/baseline/small_unet/` provides a small U-Net for pipeline checks.
 - `/workspace/references/`: released-model replays and a literature audit, not verified here.
 - `/workspace/evaluation/`: the verifier's scorer. Use it on the simulation valid pools

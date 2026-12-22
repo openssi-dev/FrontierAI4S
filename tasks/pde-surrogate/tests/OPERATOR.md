@@ -122,15 +122,20 @@ python3 environment/evaluation/make_cases.py --data "$TASK_PRIVATE_DIR" \
   --input "$OPERATOR_DIR/simulation-test/input" --truth "$OPERATOR_DIR/simulation-test/truth"
 ```
 
-For learned baselines, publish the [small U-Net](../environment/baseline/small_unet/RESULTS.md) and
-[CNextU-Net](../environment/baseline/cnext_unet/RESULTS.md) into separate package directories.
+For the [official starter](../environment/baseline/cnext_unet/README.md),
+export the development container's `/workspace/submission` to the host at
+`$OPERATOR_DIR/packages/cnext_unet`. Keep verifier data out of the development
+container. The loop below runs the starter alone. To replay all baselines,
+also export the [small U-Net](../environment/baseline/small_unet/RESULTS.md)
+as `packages/starter` and set `names=(persistence mean starter cnext_unet)` in the loop setup.
 Use the same frozen package for both splits. In the official verifier image,
 mount the operator inputs and packages read-only at `/private/replay` and
 provide a writable `/logs` directory. Run the following in Bash.
 
 ```bash
 set -eu
-for name in persistence mean starter cnext_unet; do
+names=(cnext_unet)
+for name in "${names[@]}"; do
   for role in validation test; do
     python3 /tests/evaluate.py --mode combined --split "$role" \
       --submission "/private/replay/packages/$name" \

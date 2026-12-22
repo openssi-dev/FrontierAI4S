@@ -41,7 +41,7 @@ directories from the pinned upstream sources. The [experimental setup](tests/OPE
 
 ## Workspace
 
-- [CNextU-Net](environment/baseline/cnext_unet/README.md) is the starting recipe.
+- [CNextU-Net](environment/baseline/cnext_unet/README.md) is the official starter.
   It trains on PDEArena Navier-Stokes and uses persistence for experimental inputs.
 - [Small U-Net](environment/baseline/small_unet/README.md) exercises training, packaging and replay.
   The [released-model references](environment/references/released_models.md) and the papers below
@@ -71,14 +71,19 @@ h5py 3.15.1 and Bubblewrap isolation. Validation covered 585 simulation and
 19 measured windows. Test covered 1,085 simulation and 15 measured windows.
 Every inference call exited successfully, all windows scored, and both
 components passed exact replay on the verifier's determinism subsets.
+The [official CNextU-Net starter](environment/baseline/cnext_unet/RESULTS.md)
+used three RTX A6000s for 200 epochs. Both splits used the epoch 199 package,
+selected by one-step PDEArena validation MSE.
 The small U-Net ran on one RTX A6000 with native PyTorch 2.14.0+cu126.
 See the [training and replay commands](environment/baseline/small_unet/RESULTS.md).
 
 | Split | Predictor | Simulation | Real-world | Combined |
 | --- | --- | ---: | ---: | ---: |
+| Validation | CNextU-Net (3 × A6000) | 0.366786 | 0.356294 | **0.364687** |
 | Validation | Persistence | 0.301964 | 0.356294 | 0.312830 |
 | Validation | Spatial Mean | 0.321340 | 0.318193 | 0.320710 |
 | Validation | Small U-Net (A6000) | 0.319573 | 0.242666 | 0.304192 |
+| Test | CNextU-Net (3 × A6000) | 0.347956 | 0.350299 | **0.348425** |
 | Test | Persistence | 0.282681 | 0.350299 | 0.296204 |
 | Test | Spatial Mean | 0.310539 | 0.313118 | 0.311055 |
 | Test | Small U-Net (A6000) | 0.320126 | 0.233300 | 0.302760 |
@@ -91,7 +96,7 @@ scores differ.
 Both controls’ test simulation scores match the historical values to four decimal
 places (0.2827 and 0.3105, respectively). Combined rewards use unrounded
 components. See the [reproduction commands](tests/OPERATOR.md#combined-baseline-replay)
-and the historical [starter](environment/baseline/small_unet/RESULTS.md) and
+and the [small U-Net](environment/baseline/small_unet/RESULTS.md) and
 [CNextU-Net](environment/baseline/cnext_unet/RESULTS.md) runs.
 
 ### Historical simulation-only references
@@ -100,7 +105,7 @@ and the historical [starter](environment/baseline/small_unet/RESULTS.md) and
 | --- | ---: |
 | Trivial control (spatial mean of the last frame) | 0.311 |
 | Small U-Net (30k steps) | 0.313 |
-| CNextU-Net starter (epoch 120) | 0.3447 |
+| CNextU-Net (historical epoch 120) | 0.3447 |
 | Frontier reference (PDE-Transformer SC-L + DPOT-Ti + Walrus + CNextU-net) | 0.392 |
 
 These references use the four simulation groups and their published leaderboard anchors.
