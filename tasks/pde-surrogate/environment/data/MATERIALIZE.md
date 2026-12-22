@@ -30,6 +30,21 @@ For an existing complete `agent` and `verifier-upstream` layout, install
 [the preprocessing pins](experimental/requirements-experiment.txt) and run
 `python3 environment/data/prepare_combined.py "$data_root"` from the task directory.
 
+## Check the combined release
+
+Run this from the task directory to verify the pinned HF metadata before downloading payloads.
+
+```bash
+python3 environment/data/materialize.py /data/pde-surrogate/agent --from-release --subtree train --plan
+```
+
+The [combined manifest](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate/blob/84fa085b61631b54150efb1ef06d027e427ee98a/combined-v1/manifest.json)
+binds the simulation inventory to the split, source and training locks, experimental lock and
+preprocessing requirements. Preparation stops if any checked-in copy differs. The release
+receipt records the HF revision and both manifest digests. The simulation payload is unchanged.
+The runner still fetches observations from their original sources and stages them outside the agent
+mount. Use a fresh root when switching from a training-only cache that lacks validation trajectories.
+
 ## Sources and file layout
 
 The [Hugging Face release](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate)

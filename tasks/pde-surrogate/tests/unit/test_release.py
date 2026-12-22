@@ -130,6 +130,7 @@ def test_download_source_pin_matches_its_manifest():
         pytest.skip("no release published yet")
     d = json.loads(pin.read_text())
     assert set(d) >= {"repo_id", "revision", "manifest_sha256"}
+    assert len(d["combined_manifest_sha256"]) == 64
     assert len(d["revision"]) == 40 and len(d["manifest_sha256"]) == 64
 
 
@@ -328,3 +329,27 @@ def test_release_head_is_recognised_and_only_a_pools_host_accepts_it(tmp_path):
     build_release.write_truncated(src, head, 3)
     assert materialize.release_head(src) is None
     assert materialize.release_head(head).startswith("training-only")
+
+
+def test_combined_release_checks_inputs_before_payload(tmp_path):
+    import materialize
+
+    pin = json.loads((DATA / "download-source.json").read_text())
+    manifest = {
+        "schema": "frontierai4s-pde-combined/v1", "task": "pde-surrogate",
+        "simulation_release": {"repo_id": pin["repo_id"], "manifest_sha256": pin["manifest_sha256"]},
+        "files": {p.name: materialize.sha256(p) for p in (
+            DATA / "split.json", DATA / "training.lock.json", DATA / "sources.lock.json",
+            DATA / "experiments.lock.json", DATA / "experimental/requirements-experiment.txt")},
+    }
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(manifest))
+    pin["combined_manifest_sha256"] = materialize.sha256(path)
+    materialize.verify_combined_manifest(path, pin)
+    manifest["files"]["experiments.lock.json"] = "0" * 64
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(SystemExit, match="pinned digest"):
+        materialize.verify_combined_manifest(path, pin)
+    pin["combined_manifest_sha256"] = materialize.sha256(path)
+    with pytest.raises(SystemExit, match="experiments.lock.json"):
+        materialize.verify_combined_manifest(path, pin)
