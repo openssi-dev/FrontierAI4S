@@ -26,7 +26,7 @@ and verifier data in separate directories. It also fetches the two allowed Brain
 checkpoints, released under BSD-3-Clause. [Materialization guide](environment/data/MATERIALIZE.md)
 
 - AD65, OpenBMI, and Longitudinal are distributed together. [Public prepared release](https://huggingface.co/datasets/openssi-dev/frontierai4s-brain-computer-interface-decoding)
-- TUEV access requires TUH authorization and repository approval. [Controlled Hugging Face release](https://huggingface.co/datasets/AI4Sci-BCI/AI4BCI_private_dataset)
+- After TUH approval, [request access from the maintainers](../../EVALUATING.md#data-access) for TUEV. [Controlled Hugging Face release](https://huggingface.co/datasets/openssi-dev/brain-computer-interface-decoding-private)
 
 ## Workspace
 

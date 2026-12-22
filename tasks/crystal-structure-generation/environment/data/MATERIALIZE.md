@@ -58,11 +58,11 @@ and the grader refuses assets whose digest changed.
 
 Approval gates:
 
-- A person must request and receive access to `facebook/UMA` on Hugging Face (FAIR Chemistry
+- Request access directly from Meta on [facebook/UMA](https://huggingface.co/facebook/UMA) (FAIR Chemistry
   License and identity disclosure). The task cannot accept it on that person's behalf. The pinned
   protocol uses archived `uma-s-1`; its model card reports a known extensivity bug. Changing the
   checkpoint creates a new, non-comparable evaluation version.
-- `LeMaterial/LeMat-Bulk-MLIP-Hull` exposes no license metadata. The operator must approve its use
+- [LeMaterial/LeMat-Bulk-MLIP-Hull](https://huggingface.co/datasets/LeMaterial/LeMat-Bulk-MLIP-Hull) exposes no license metadata. The operator must approve its use
   under their institution's policy or obtain clarification before passing
   `--acknowledge-hull-license-review`. That flag records a decision; it is not a license grant.
 

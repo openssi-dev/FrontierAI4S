@@ -3,8 +3,8 @@
 ## Install the prepared releases
 
 From the repository root, run `runner/prepare.sh brain-computer-interface-decoding DATA_ROOT`.
-Export `HF_TOKEN` for an account that has obtained TUH authorization and approval for the
-controlled release. The runner installs [the preparation dependencies](../requirements-data.txt)
+After TUH authorization, [request access to the controlled release](../../../../EVALUATING.md#data-access).
+Export `HF_TOKEN` for the approved account. The runner installs [the preparation dependencies](../requirements-data.txt)
 and calls the following command from the task directory.
 
 ```bash
@@ -18,7 +18,7 @@ and `DATA_ROOT/runtime/private` as `TASK_PRIVATE_DIR`.
 | Data | Pinned configuration | Release |
 | --- | --- | --- |
 | AD65, OpenBMI, Longitudinal | `public` in [download-source.json](download-source.json) | [Public prepared data](https://huggingface.co/datasets/openssi-dev/frontierai4s-brain-computer-interface-decoding) |
-| TUEV | `controlled` in [download-source.json](download-source.json) | [Controlled FACED and TUEV data](https://huggingface.co/datasets/AI4Sci-BCI/AI4BCI_private_dataset) |
+| TUEV | `controlled` in [download-source.json](download-source.json) | [Controlled FACED and TUEV data](https://huggingface.co/datasets/openssi-dev/brain-computer-interface-decoding-private) |
 | CBraMod and CodeBrain initialization | [pretrained.lock.json](../baseline/braindecode/pretrained.lock.json) | Public Braindecode checkpoints, BSD-3-Clause |
 
 The installer stages the four scored cohorts. It verifies the controlled runtime download, which
@@ -48,8 +48,8 @@ python environment/data/download.py longitudinal "$SOURCE_ROOT/longitudinal"
 | TUEV | Final CBraMod `processed/{processed_train,processed_eval,processed_test}` directories with pickles | TUH data use agreement. [TUH EEG access](https://isip.piconepress.com/projects/nedc/html/tuh_eeg/index.shtml) |
 
 An approved account can also obtain the processed TUEV inputs from the
-[controlled dataset snapshot](https://huggingface.co/datasets/AI4Sci-BCI/AI4BCI_private_dataset)
-at revision `1672c0343a719761fea07b2590cfe4214000b957`. To check a complete download
+[controlled dataset snapshot](https://huggingface.co/datasets/openssi-dev/brain-computer-interface-decoding-private)
+at revision `f3fa77c0cab264521d5caa4595939e0abe8ac644`. To check a complete download
 against the release manifest, run `python environment/data/verify_hf_release.py DOWNLOAD_DIR`.
 The [CBraMod source snapshot](cbramod_reference/README.md) documents the upstream preprocessing
 and retains the MIT license. The source importer consumes the processed files.
