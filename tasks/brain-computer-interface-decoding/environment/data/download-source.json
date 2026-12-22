@@ -10,7 +10,7 @@
     ]
   },
   "controlled": {
-    "repo_id": "AI4Sci-BCI/AI4BCI_private_dataset",
+    "repo_id": "openssi-dev/brain-computer-interface-decoding-private",
     "revision": "1672c0343a719761fea07b2590cfe4214000b957",
     "manifest_sha256": "ab3f17adfaf6ced401918fb45b327d8771cc22f6c5a1dd0aa463298d6a2703a4",
     "tracks": [

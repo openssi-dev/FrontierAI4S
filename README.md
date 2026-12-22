@@ -139,7 +139,7 @@ The [evaluation guide](EVALUATING.md) covers leaderboard settings, other agents,
 ## Data and licenses
 
 - **Data.** The prepared releases are public on Hugging Face under [openssi-dev](https://huggingface.co/openssi-dev). Each task's `environment/data/` records its sources, licenses and pinned revisions. `runner/prepare.sh` downloads the prepared releases or runs the task's materializer.
-- **MIMIC-IV.** natural-disease-progression needs PhysioNet-credentialed access to MIMIC-IV, and its derived data must not be redistributed.
+- **[Access requests](EVALUATING.md#data-access).** Once you have TUH or MIMIC-IV approval, email the maintainers to request the corresponding private Hugging Face dataset. Crystal generation requires separate UMA approval and a review of the MLIP hull terms.
 - **Vendored code** keeps its upstream license next to it.
 
 ## Contributing

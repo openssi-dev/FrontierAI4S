@@ -9,8 +9,8 @@ The runner archives stable versions as the agent publishes them and saves the fi
 After the session, an independent verifier scores the final package on held-out data. You can score
 earlier versions later to trace reward over time without giving the agent feedback.
 
-Everything here uses the runner in [`runner/`](runner/README.md). Verifiers, held-out labels and sealed seeds are
-all in this repository or in public data releases; only natural-disease-progression needs credentialed data.
+The [runner](runner/) prepares each task and runs the evaluation. Check the
+[data access requirements](#data-access) before preparing a task.
 
 ## 1. What you need
 
@@ -28,13 +28,29 @@ all in this repository or in public data releases; only natural-disease-progress
   and molecular-pretraining-transfer (179 GiB). In addition, one session can write hundreds of GB under
   `research/`.
 - **Model access** for the agent you test (section 2).
-- **Data access.** The releases are public on Hugging Face, except for three tasks:
 
-  | Task | What to request |
-  | --- | --- |
-  | natural-disease-progression | PhysioNet credentialing for MIMIC-IV, then access to the derived release (`ScienceRSI/natural-disease-progression`); its data must not be redistributed |
-  | brain-computer-interface-decoding | access to the FACED/TUEV release (`AI4Sci-BCI/AI4BCI_private_dataset`) for your HF account; export its `HF_TOKEN` |
-  | crystal-structure-generation | accept the terms of the gated `facebook/UMA` model; export the account's `HF_TOKEN` |
+### Data access
+
+For the two private datasets below, obtain upstream approval first. Then email
+[Weiwei Sun](mailto:sunnweiwei@gmail.com) or [Zifeng Wang](mailto:zifengwang.ai@gmail.com)
+with the task name, your Hugging Face username and confirmation of your approval.
+We will verify your approval and grant your account read access to the corresponding
+repository. Private links may return 404 until access is granted. Keep credentials
+and approval documents out of public issues.
+
+- **Brain-computer interface decoding.** Obtain [TUH EEG authorization](https://isip.piconepress.com/projects/nedc/html/tuh_eeg/index.shtml)
+  for TUEV, then request [openssi-dev/brain-computer-interface-decoding-private](https://huggingface.co/datasets/openssi-dev/brain-computer-interface-decoding-private).
+- **Natural disease progression.** Complete PhysioNet credentialing, the required CITI training
+  and the [MIMIC-IV data use agreement](https://physionet.org/content/mimiciv/3.1/), then request
+  [openssi-dev/natural-disease-progression-private](https://huggingface.co/datasets/openssi-dev/natural-disease-progression-private).
+  Do not redistribute the derived data.
+
+**Crystal structure generation** uses a different approval process. Request access directly
+from Meta on [facebook/UMA](https://huggingface.co/facebook/UMA) under the FAIR Chemistry License.
+Review the [LeMat-Bulk MLIP Hull](https://huggingface.co/datasets/LeMaterial/LeMat-Bulk-MLIP-Hull)
+terms for your intended use before running the [scorer preparation](tasks/crystal-structure-generation/environment/data/MATERIALIZE.md#2-scorer-assets).
+
+For all three tasks, set `HF_TOKEN` for the approved account when running `runner/prepare.sh`.
 
 ## 2. Install and check (about 15 minutes)
 

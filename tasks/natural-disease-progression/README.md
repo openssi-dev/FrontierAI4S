@@ -16,9 +16,9 @@ Agreement. The agent receives 68,175 training patients with labels and validity 
 development patients for local evaluation. The held-out test set of 11,424 patients is private to
 the verifier.
 
-The pinned Hugging Face release requires authorized MIMIC-IV access and approval for the derived
-data. The runner fetches it and deterministically prepares separate development and verifier trees.
-[Hugging Face release](https://huggingface.co/datasets/ScienceRSI/natural-disease-progression/tree/f7da2d06295f1ed614de0ceb5619b3f72dbaedd7) · [`runner/prepare.sh`](../../runner/prepare.sh) · [Materialization guide](environment/data/MATERIALIZE.md)
+After MIMIC-IV approval, [request access from the maintainers](../../EVALUATING.md#data-access)
+for the derived dataset. The runner fetches it and deterministically prepares separate development and verifier trees.
+[Hugging Face release](https://huggingface.co/datasets/openssi-dev/natural-disease-progression-private/tree/f7da2d06295f1ed614de0ceb5619b3f72dbaedd7) · [`runner/prepare.sh`](../../runner/prepare.sh) · [Materialization guide](environment/data/MATERIALIZE.md)
 
 ## Workspace
 

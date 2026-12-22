@@ -2,7 +2,7 @@
 
 MIMIC-IV data and derived artifacts are credentialed. Each user must hold PhysioNet
 credentialing, complete the required CITI Data or Specimens Only Research training, and sign the
-MIMIC-IV Data Use Agreement. Access also requires approval for the controlled Hugging Face dataset.
+MIMIC-IV Data Use Agreement. Then [request access to the private Hugging Face release](../../../../EVALUATING.md#data-access).
 See the [dataset card](HF_DATASET_CARD.md) and [model-visible data interface](README.md).
 
 ## Prepare the evaluated split
@@ -14,7 +14,7 @@ From the repository root, with an authorized `HF_TOKEN` and the runner configure
 runner/prepare.sh natural-disease-progression /data/natural-disease-progression
 ```
 
-The runner downloads the [pinned longitudinal-v2 release](https://huggingface.co/datasets/ScienceRSI/natural-disease-progression/tree/f7da2d06295f1ed614de0ceb5619b3f72dbaedd7)
+The runner downloads the [pinned longitudinal-v2 release](https://huggingface.co/datasets/openssi-dev/natural-disease-progression-private/tree/f7da2d06295f1ed614de0ceb5619b3f72dbaedd7)
 and runs [`build_heldout_split.py`](build_heldout_split.py). It writes the two runtime trees below
 and records their locations in the runner's task environment file.
 
