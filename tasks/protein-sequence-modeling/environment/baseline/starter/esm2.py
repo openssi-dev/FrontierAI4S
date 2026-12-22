@@ -162,12 +162,12 @@ class Encoder(nn.Module):
 
 
 class Model(nn.Module):
-    """ESM-2 backbone plus the eleven PEER task heads."""
+    """ESM-2 backbone plus the eleven task heads."""
 
     CLASSES = {"solubility": 2, "subcellular_localization": 10,
                "binary_localization": 2, "fold": 1195,
                "yeast_ppi": 2, "human_ppi": 2}
-    REGRESSION = ("fluorescence", "stability", "beta_lactamase", "ppi_affinity")
+    REGRESSION = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "ppi_affinity")
     PAIR = {"yeast_ppi", "human_ppi", "ppi_affinity"}
 
     def __init__(self, layers=12, dim=480, heads=20):

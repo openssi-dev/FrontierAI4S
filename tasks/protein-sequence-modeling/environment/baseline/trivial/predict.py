@@ -11,7 +11,7 @@ from pathlib import Path
 
 CLASSES = {"solubility": 2, "subcellular_localization": 10, "binary_localization": 2,
            "fold": 1195, "yeast_ppi": 2, "human_ppi": 2}
-REGRESSION = ("fluorescence", "stability", "beta_lactamase", "ppi_affinity")
+REGRESSION = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "ppi_affinity")
 TASKS = (*REGRESSION[:3], *CLASSES, "secondary_structure", "ppi_affinity")
 
 

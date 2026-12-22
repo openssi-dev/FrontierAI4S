@@ -5,9 +5,9 @@ from pathlib import Path
 
 from metrics import TASKS
 
-SCHEMA = "peer-protein-input/v1"
-PRIVATE_SCHEMA = "peer-protein-private-labels/v1"
-SNAPSHOT_SCHEMA = "peer-protein-prediction-snapshot/v1"
+SCHEMA = "peer-protein-input/v2"
+PRIVATE_SCHEMA = "peer-protein-private-labels/v2"
+SNAPSHOT_SCHEMA = "peer-protein-prediction-snapshot/v2"
 PUBLIC_FIELDS = {"example_id", "task", "features"}
 
 

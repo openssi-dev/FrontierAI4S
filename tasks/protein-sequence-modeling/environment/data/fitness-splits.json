@@ -1,0 +1,20 @@
+{
+  "private": {
+    "flip2.jsonl": "74cce3f8622d44ab4cd2fbaac8f210b96feaf33725e3ebec6fc7a169ab308e4d",
+    "proteingym_supervised.jsonl": "0f24d3dd875bb15faebec2b1c2fdd0efcbc5dd00710959afaafcd7e3ba05a746",
+    "proteingym_zero_shot.jsonl": "cd50bcef5567fe84120a68bcf0c3e1ec8c2f37d1fe8ae04120b15bfd383425e6"
+  },
+  "public/development": {
+    "fit/flip2.jsonl": "a7bcb1578a0cfb38952d49d73aa7f71465a52925cba76c865b07b8c618482b11",
+    "fit/proteingym_supervised.jsonl": "12f64bb251307f42efb0eb1de9eb4670836cfbd5589b6dae36a7307f8cb198b9",
+    "fit/proteingym_zero_shot.jsonl": "607eecb6d35415e1142c9e1729059c44d1808799ad0920e7a01b745cd009c990",
+    "tune/flip2.jsonl": "b3d33156ba7c78cf0980825dbaba755cf5ba969916c37185b98f5c15b8091726",
+    "tune/proteingym_supervised.jsonl": "48275dec3a860803212f8fdc5ab990f12dde80759788dc5e19127d6adcbfb016",
+    "tune/proteingym_zero_shot.jsonl": "133123e2a6442697adc99e9b9558ad49117900564aa9c320932ef819d46db86a"
+  },
+  "public/verifier": {
+    "flip2.jsonl": "1584dc19d79718ec0a43cb202a35930e775751b0c9dc160fb3b08c9ce69d3d30",
+    "proteingym_supervised.jsonl": "92d660dcf9f57a5e4dba63552b12b88a02ada643ebe03c0ea4b5beb21dd31660",
+    "proteingym_zero_shot.jsonl": "97d3062edaeb8341cb0ae037abec577de5c2173b9aee59f0a7a5121043c60ce2"
+  }
+}

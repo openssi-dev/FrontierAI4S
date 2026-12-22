@@ -17,7 +17,7 @@ services:
       - sealed:/sealed
       - verifier_logs:/logs/verifier
     healthcheck:
-      test: ["CMD-SHELL", "test -s /benchmark/manifest.json && test -s /benchmark/fluorescence.jsonl"]
+      test: ["CMD-SHELL", "test -s /benchmark/manifest.json && test -s /benchmark/proteingym_zero_shot.jsonl"]
       interval: 5s
       timeout: 5s
       retries: 3

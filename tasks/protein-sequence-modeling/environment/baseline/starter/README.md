@@ -1,6 +1,6 @@
 # Baseline: starter (ESM-2, pretrained and fine-tuned from scratch)
 
-A **runnable** starting point, reproduced at reward 0.6695 / 0.6774 (seeds 0 / 1; `RESULTS.md`): `train.py` pretrains an ESM-2 encoder on the
+The revised starter uses three scalar fitness heads on the shared encoder. `train.py` pretrains an ESM-2 encoder on the
 UniRef50 corpus, fine-tunes it jointly across all eleven tasks, selects a
 checkpoint on the labeled `tune` split, and writes a package that satisfies
 `/workspace/contract.md`. It is deliberately plain — the point is that
@@ -11,7 +11,7 @@ the tedious parts already work, so research can start from something that runs.
 python3 train.py --data /workspace/data --out /workspace/research/try \
     --pretrain-hours 0.05 --finetune-hours 0.05 --corpus-limit 20000
 
-# the recorded run (RESULTS.md), then publish it: publish.py checks the package the way the verifier
+# the full recipe, then publish it: publish.py checks the package the way the verifier
 # will and swaps it into /workspace/submission with one rename
 python3 train.py --data /workspace/data --out /workspace/research/seed-0/submission \
     --model esm2_t6_8M --pretrain-hours 8 --finetune-hours 3

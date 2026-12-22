@@ -120,7 +120,7 @@ def _build_synthetic_benchmark(root: Path) -> tuple[Path, Path]:
                 priv_rows.append({"example_id": eid, "label": cls_id})
         elif task in metrics.SPEARMAN_TASKS:
             for idx in range(10):
-                eid = f"{task}_{idx:03d}"
+                eid = f"{task}/c/p/a/{idx:03d}"
                 pub_rows.append({
                     "example_id": eid,
                     "task": task,
@@ -183,7 +183,7 @@ import json, math, sys
 from pathlib import Path
 
 MODE = {mode!r}
-TASKS = ("fluorescence", "stability", "beta_lactamase", "solubility",
+TASKS = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility",
          "subcellular_localization", "binary_localization", "fold",
          "secondary_structure", "yeast_ppi", "human_ppi", "ppi_affinity")
 CLASSES = {{"solubility": 2, "subcellular_localization": 10, "binary_localization": 2,

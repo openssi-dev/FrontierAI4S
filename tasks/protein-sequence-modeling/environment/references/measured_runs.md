@@ -1,3 +1,5 @@
+> Historical PEER protocol (41c4de7). These results predate the revised Function pillar.
+
 # Measured reference runs
 
 Everything here was trained from random initialization under this task's own

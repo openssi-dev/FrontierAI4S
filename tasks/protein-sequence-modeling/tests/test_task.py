@@ -20,7 +20,69 @@ def load_data_script(name):
     return module
 
 
+class FitnessTests(unittest.TestCase):
+    def test_group_weights_and_ties(self):
+        task = "proteingym_supervised"
+        truth, predictions = {}, {}
+        for group, size, slope in (("a/p/1", 20, 1), ("a/p/2", 3, -1),
+                                   ("a/q/3", 5, 1), ("b/r/4", 8, 0)):
+            for index in range(size):
+                key = f"{task}/{group}/{index}"
+                truth[key] = index // 2
+                predictions[key] = {"value": slope * truth[key]}
+        # Category a averages protein p (0) and q (1). Category b is tied.
+        self.assertAlmostEqual(metrics.score_task(task, truth, predictions)["skill"], 0.25)
+        predictions.popitem()
+        with self.assertRaises(ValueError):
+            metrics.score_task(task, truth, predictions)
+
+    def test_split_and_pillar_invariants(self):
+        fitness = load_data_script("fitness")
+        for position in range(1, 101):
+            expected = ("eval", "tune", "fit", "fit", "fit")[position % 5]
+            for aa in "CFY":
+                self.assertEqual(fitness.modulo_view(f"A{position}{aa}"), expected)
+        self.assertIsNone(fitness.modulo_view("A1C:C2A"))
+        self.assertEqual(fitness.protein_partition("GFP_AEQVI"),
+                         fitness.protein_partition("Q8WTC7_9CNID"))
+        self.assertEqual(len(set(metrics.TASKS)), 11)
+        self.assertEqual(len(metrics.SEQ_GROUPS), 4)
+        for name in (*fitness.TASKS, "solubility"):
+            self.assertEqual(metrics.aggregate_pillars({name: {"skill": 1}})["score"], 1 / 16)
+
+    def test_flip2_split_and_equal_landscapes(self):
+        fitness = load_data_script("fitness")
+        self.assertEqual(fitness.flip_view("train", "True"), "tune")
+        self.assertEqual(fitness.flip_view("train", "False"), "fit")
+        self.assertEqual(fitness.flip_view("test", "False"), "eval")
+        with self.assertRaises(ValueError):
+            fitness.flip_view("test", "True")
+        truth, found = {}, {}
+        for landscape, count, sign in (("trpb", 3, 1), ("hydro", 10, -1)):
+            for i in range(count):
+                key = f"flip2/FLIP2/{landscape}/{landscape}/{i}"
+                truth[key] = i
+                found[key] = {"value": sign * i}
+        self.assertEqual(metrics.score_task("flip2", truth, found)["skill"], 0)
+
+
 class PretrainSourcePinTests(unittest.TestCase):
+    def test_overlap_deduplicates_shared_and_pair_hits(self):
+        builder = load_data_script("build_pretrain_subset")
+        sequences = {"solubility/a#0": "AAAA", "human_ppi/b#1": "AAAA",
+                     "human_ppi/b#0": "CCCC"}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.fa"
+            builder.write_fasta(path, [("x", "AAAA"), ("y", "AAAT"), ("z", "AAAAA")])
+            exact = builder.exact_hits(path, sequences)
+        self.assertEqual(set(exact), {"x"})
+        strict = {**exact, "y": ["human_ppi/b#0"]}
+        report = builder.overlap_report(sequences, exact, strict)
+        self.assertEqual([report[key]["removed"] for key in ("unfiltered", "exact", "identity50")],
+                         [0, 1, 2])
+        self.assertEqual(report["exact"]["tasks"]["human_ppi"]["identity50"]["candidates"], 1)
+        self.assertEqual(report["identity50"]["tasks"]["solubility"]["exact"]["eval_sequences"], 0)
+
     def test_drifted_uniref50_fails_closed_unless_allowed(self):
         builder = load_data_script("build_pretrain_subset")
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,11 +111,11 @@ class MetricTests(unittest.TestCase):
         self.assertAlmostEqual(result["reward"], 0.0, places=12)
 
     def test_spearman_signed_v3_skill(self):
-        truth = {f"e{i}": float(i) for i in range(20)}
+        truth = {f"proteingym_zero_shot/c/p/a/{i}": float(i) for i in range(20)}
         forward = {k: {"value": v * 2 + 1} for k, v in truth.items()}
-        self.assertAlmostEqual(metrics.score_task("fluorescence", truth, forward)["reward"], 1.0)
+        self.assertAlmostEqual(metrics.score_task("proteingym_zero_shot", truth, forward)["reward"], 1.0)
         reverse = {k: {"value": -v} for k, v in truth.items()}
-        self.assertAlmostEqual(metrics.score_task("fluorescence", truth, reverse)["reward"], -1.0)
+        self.assertAlmostEqual(metrics.score_task("proteingym_zero_shot", truth, reverse)["reward"], -1.0)
 
     def test_ppi_affinity_rmse_reward(self):
         truth = {f"e{i}": float(i) for i in range(5)}
@@ -80,7 +142,7 @@ class MetricTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # negative scores
             metrics.score_task("solubility", truth, {k: {"scores": [-1, 2]} for k in truth})
         with self.assertRaises(ValueError):  # non-finite regression
-            metrics.score_task("fluorescence", {"a": 1.0, "b": 2.0},
+            metrics.score_task("proteingym_zero_shot", {"a": 1.0, "b": 2.0},
                                {"a": {"value": float("nan")}, "b": {"value": 0.0}})
         with self.assertRaises(ValueError):  # ss3 length mismatch
             metrics.score_task("secondary_structure",

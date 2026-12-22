@@ -1,8 +1,7 @@
 # Baseline: trivial fixed-statistic control
 
 A predictor that trains nothing: per-task constants (regression means, majority classes) from
-`/workspace/data/stats.json`. It is the output-format demo and the control. It scores 0.2874,
-so a model that does not clearly beat it has learned nothing.
+`/workspace/data/stats.json`. It is the output-format demo and the control. The revised control scored 0.000201.
 
 ```bash
 cd /workspace/baseline/trivial

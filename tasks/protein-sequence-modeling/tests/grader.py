@@ -146,7 +146,7 @@ def main():
     write_json(
         args.output / "report.json",
         {
-            "schema": "peer-protein-report/v4",
+            "schema": "peer-protein-report/v5",
             "score": score,
             "reward": score,
             "signed_score": agg["signed_score"],

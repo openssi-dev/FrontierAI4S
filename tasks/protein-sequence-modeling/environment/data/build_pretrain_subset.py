@@ -23,10 +23,12 @@ wrong by hand:
    every subset sequence within 50% identity of any PEER eval sequence, using
    the same MMseqs2 procedure ESM-2 used to decontaminate its validation split.
 
-Requires: python3, and `mmseqs` on PATH (conda: `conda install -c bioconda
+Use --filter unfiltered or --filter exact for policy comparisons.
+The default identity50 and --audit require `mmseqs` on PATH (conda: `conda install -c bioconda
 mmseqs2`). The script fails loudly rather than silently skipping the filter.
 """
 import argparse
+from collections import defaultdict
 import gzip
 import hashlib
 import json
@@ -37,7 +39,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-TASKS = ("fluorescence", "stability", "beta_lactamase", "solubility",
+TASKS = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility",
          "subcellular_localization", "binary_localization", "fold",
          "secondary_structure", "yeast_ppi", "human_ppi", "ppi_affinity")
 PAIR_TASKS = {"yeast_ppi", "human_ppi", "ppi_affinity"}
@@ -141,11 +143,14 @@ def reservoir_sample(source, size, seed=SEED):
 def peer_eval_sequences(target):
     """Every sequence in the held-out eval view — the contamination query set."""
     verifier = target / "public" / "verifier"
+    manifest = json.loads((verifier / "manifest.json").read_text())
     sequences = {}
     for task in TASKS:
         path = verifier / f"{task}.jsonl"
         if not path.is_file():
             raise FileNotFoundError(f"missing {path}; run materialize.sh first")
+        if sha256(path) != manifest["files"][path.name]:
+            raise ValueError(f"Verifier input drift: {task}")
         with path.open() as handle:
             for line in handle:
                 row = json.loads(line)
@@ -208,8 +213,8 @@ def contaminated_ids(query, eval_sequences, workdir, threads=None):
     """UniRef50 ids in the `query` FASTA matching any PEER eval sequence at >=50%."""
     if shutil.which("mmseqs") is None:
         raise SystemExit(
-            "mmseqs not found on PATH. Decontamination is mandatory — without it the "
-            "pretraining corpus contains PEER's held-out proteins.\n"
+            "mmseqs not found on PATH. This policy or audit requires the "
+            "MMseqs2 search.\n"
             "Install with: conda install -c bioconda mmseqs2")
     targets = workdir / "peer_eval.fasta"
     write_fasta(targets, sorted(eval_sequences.items()))
@@ -221,13 +226,50 @@ def contaminated_ids(query, eval_sequences, workdir, threads=None):
         command += ["--threads", str(threads)]
     print("  running: " + " ".join(command), flush=True)
     subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
-    hits = set()
+    hits = defaultdict(set)
     with result.open() as handle:
         for line in handle:
             fields = line.split("\t")
-            if fields:
-                hits.add(fields[0])
+            hits[fields[0]].add(fields[1])
     return hits
+
+
+def exact_hits(candidates, sequences):
+    """Full sequence equality, independent of MMseqs prefiltering and hit limits."""
+    by_sequence = defaultdict(list)
+    for target, sequence in sequences.items():
+        by_sequence[sequence].append(target)
+    hits = {}
+    with candidates.open() as source:
+        for identifier, sequence in read_fasta(source):
+            if sequence in by_sequence:
+                hits[identifier] = by_sequence[sequence]
+    return hits
+
+
+def overlap_report(sequences, exact, strict):
+    """Count distinct candidate IDs and downstream sequences, including shared hits."""
+    tasks = {task: set() for task in TASKS}
+    for target, sequence in sequences.items():
+        tasks[target.split("/")[0]].add(sequence)
+    report = {}
+    for mode, removed in (("unfiltered", set()), ("exact", set(exact)), ("identity50", set(strict))):
+        per_task = {task: {"unique_eval_sequences": len(seqs)} for task, seqs in tasks.items()}
+        for criterion, matches in (("exact", exact), ("identity50", strict)):
+            candidates = defaultdict(set)
+            matched = defaultdict(set)
+            for identifier, targets in matches.items():
+                if identifier in removed:
+                    continue
+                for target in targets:
+                    task = target.split("/")[0]
+                    candidates[task].add(identifier)
+                    matched[task].add(sequences[target])
+            for task, counts in per_task.items():
+                counts[criterion] = {"candidates": len(candidates[task]),
+                                     "eval_sequences": len(matched[task])}
+        report[mode] = {"removed": len(removed), "tasks": per_task}
+    return report
 
 
 def main():
@@ -251,8 +293,15 @@ def main():
                              "comparable to the shipped references)")
     parser.add_argument("--threads", type=int,
                         help="threads for the MMseqs2 search (default: mmseqs decides)")
+    parser.add_argument("--filter", choices=("unfiltered", "exact", "identity50"),
+                        default="identity50", help="pretraining removal policy")
+    parser.add_argument("--audit", type=Path, help="private JSON comparison of all policies")
     args = parser.parse_args()
 
+    if args.audit and args.audit.resolve().is_relative_to(args.target / "public"):
+        parser.error("write overlap diagnostics outside public views")
+    if args.workdir and args.workdir.resolve().is_relative_to(args.target / "public"):
+        parser.error("scratch contains hidden sequences, choose a non-public directory")
     source = args.uniref50
     if source is None:
         cache = args.target / "cache"
@@ -276,7 +325,7 @@ def main():
     eval_sequences = peer_eval_sequences(args.target)
     print(f"  {len(eval_sequences):,} held-out sequences", flush=True)
 
-    scratch = args.workdir or destination.parent
+    scratch = args.workdir or args.target / "work"
     scratch.mkdir(parents=True, exist_ok=True)
     workdir = Path(tempfile.mkdtemp(prefix="peer-decontam-", dir=scratch))
     try:
@@ -297,7 +346,24 @@ def main():
                         "min_length": MIN_LENGTH, "max_length": MAX_LENGTH,
                         "records_scanned": scanned, "records_in_range": in_range}
 
-        removed = contaminated_ids(candidates, eval_sequences, workdir, args.threads)
+        exact, strict = {}, {}
+        if args.audit or args.filter == "exact":
+            exact = exact_hits(candidates, eval_sequences)
+        if args.audit or args.filter == "identity50":
+            strict = contaminated_ids(candidates, eval_sequences, workdir, args.threads)
+        removed = {"unfiltered": {}, "exact": exact, "identity50": strict}[args.filter]
+        if args.audit:
+            comparison = overlap_report(eval_sequences, exact, strict)
+            total = count if args.all else min(args.size, in_range)
+            for result in comparison.values():
+                result["retained"] = total - result["removed"]
+            args.audit.parent.mkdir(parents=True, exist_ok=True)
+            write_json(args.audit, {
+                "source_sha256": pinned["sha256"], "sampling": sampling,
+                "verifier_sha256": sha256(args.target / "public/verifier/manifest.json"),
+                "mmseqs_version": subprocess.check_output(["mmseqs", "version"], text=True).strip(),
+                "mmseqs_args": MMSEQS_ARGS, "candidates": total, "policies": comparison,
+            })
         print(f"  removed {len(removed):,} contaminated sequences", flush=True)
         lengths = filter_fasta(candidates, corpus, removed)
     finally:
@@ -318,7 +384,10 @@ def main():
         "source_size": pinned["size"],
         "pinned_release": PINNED_RELEASE if pinned["matches_pin"] else None,
         "sampling": sampling,
-        "decontamination": {"tool": "mmseqs easy-search", "args": MMSEQS_ARGS,
+        "decontamination": {"policy": args.filter,
+                            "tool": {"unfiltered": None, "exact": "sequence equality",
+                                     "identity50": "mmseqs easy-search"}[args.filter],
+                            "args": MMSEQS_ARGS if args.filter == "identity50" else [],
                             "query_sequences": len(eval_sequences),
                             "removed": len(removed)},
         "files": {corpus.name: sha256(corpus)},

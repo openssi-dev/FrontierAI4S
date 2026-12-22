@@ -1,3 +1,5 @@
+> Historical PEER protocol (41c4de7). These results predate the revised Function pillar.
+
 # Starter: reproduced results
 
 The recorded command in `README.md` (`esm2_t6_8M`, 8 h masked-language pretraining, then 3 h joint

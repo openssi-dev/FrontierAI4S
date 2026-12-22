@@ -63,13 +63,18 @@ arXiv:2206.02096), building on the upstream TAPE (**Rao et al.**, *NeurIPS*
 SKEMPI datasets.
 
 Following PEER's taxonomy of protein sequence understanding into four core
-biological capability families, the primary V4/V3 benchmark score (`score` /
+biological capability families, the primary benchmark score (`score` /
 `reward` in `reward.json`)
 aggregates chance-calibrated per-task skills $v_k$ across four equal-weight
 ($1/4$) pillars:
 
-1. **Function ($1/4$)**: mean of `fluorescence` ($\rho_s$), `stability`
-   ($\rho_s$), `beta_lactamase` ($\rho_s$), and `solubility`
+1. ProteinGym uses signed Spearman within each assay. Average assays per protein
+  within each functional category, then average proteins within category and
+  give the five categories equal weight. FLIP2 averages two signed Spearman
+  correlations, one for TrpB and one for Hydro. Ties use average ranks. A
+  constant vector or a group with fewer than two variants contributes zero.
+   **Function ($1/4$)**: mean of `proteingym_zero_shot` ($\rho_s$), `proteingym_supervised`
+   ($\rho_s$), `flip2` ($\rho_s$), and `solubility`
    ($\frac{\text{BA} - 1/2}{1 - 1/2}$).
 2. **Localization ($1/4$)**: mean of `subcellular_localization`
    ($\frac{\text{BA} - 1/10}{1 - 1/10}$) and `binary_localization`
@@ -140,7 +145,7 @@ Finally, `signed_score` is the equal-weight mean of the four pillars and
   signed V3 skill breakdown before top-level `[0, 1]` clipping.
 - Native task metrics per PEER dataset: `accuracy`, `balanced_accuracy`, and
   `macro_f1` for classification tasks; `rmse` and `spearman` for `ppi_affinity`;
-  `spearman` for fitness/stability regressions; and masked `accuracy` plus
+  `spearman` for fitness regressions; and masked `accuracy` plus
   `valid_residues` for `secondary_structure`.
 - Orientation-symmetry diagnostics on `yeast_ppi` and `human_ppi`:
   `p_ab_mean`, `p_ba_mean`, `p_sym_mean`, `asymmetry_mae`
