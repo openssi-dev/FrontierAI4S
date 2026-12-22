@@ -58,7 +58,7 @@ The independent exact scan has no hit cap.
 - Of 41,243,524 input records, 1,519,242 fell outside 30–1,024 residues.
   No subsampling. All policies use the same 1,160,698 evaluation sequence
   occurrences and the same candidate set. Only the default corpus was written.
-- MMseqs2 `32b48e93affa7df07b0c4331cff06cac1741716e`, 96 CPU threads on yamabuki,
+- MMseqs2 `32b48e93affa7df07b0c4331cff06cac1741716e`, 96 CPU threads,
   16 h 26 min wall time including FASTA preparation and filtering. The search
   required 50% identity and 80% bidirectional coverage. No GPU training.
 - Output FASTA SHA-256 `c28353eb53e928de1a488820f2200a385342a9cb24b11ee09894370bf9c614b3`.
@@ -72,5 +72,5 @@ because the builder writes the selected corpus into the development view.
 ```bash
 python3 build_pretrain_subset.py "$DATA_ROOT" --all --allow-drift --threads 96 \
   --uniref50 "$DATA_ROOT/cache/uniref50.fasta.gz" --filter identity50 \
-  --audit "$DATA_ROOT/audit.json" --workdir /tmp
+  --audit "$DATA_ROOT/audit.json" --workdir "$DATA_ROOT/work"
 ```
