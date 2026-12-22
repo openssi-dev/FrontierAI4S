@@ -31,5 +31,6 @@ OUT/sources/                    downloads; not mounted, may be deleted
 ```
 
 The build is deterministic. LMDBs are compared by a digest of their (key, value) pairs, so the check does not
-depend on page layout. The ASAP CSV is exported once from Polaris with `polaris-lib` (the only step that installs
-a package); its sha256 is pinned like every other source.
+depend on page layout. The ASAP CSV comes from the
+[pinned Hugging Face mirror](https://huggingface.co/datasets/openssi-dev/frontierai4s-molecular-pretraining-transfer/tree/de354f545bcb02b60a97008537f4bbc8e13eb5ac).
+The fetcher reuses an existing CSV when it matches the SHA-256 in `build/SOURCES.sha256`.
