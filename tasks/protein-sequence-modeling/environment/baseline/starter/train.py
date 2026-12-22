@@ -320,6 +320,8 @@ def evaluate(model, tune, device, std):
             log(f"    {task} scoring failed: {error}")
             details[task] = {"reward": 0.0, "skill": 0.0, "invalid_reason": str(error)}
     agg = metrics.aggregate_pillars(details)
+    if not agg["rank_eligible"]:
+        raise ValueError(f"Incomplete tune evaluation: {agg['invalid_tasks']}")
     return agg["score"], {task: details[task]["reward"] for task in TASKS}
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -284,6 +285,57 @@ def _cpu_run_submission_unprivileged(submission, input_root, work, timeout):
 
 
 class V4ProteinSequenceTests(unittest.TestCase):
+    def test_ranking_requires_complete_predictions(self):
+        details = {task: {"skill": 0.5, "symmetric_ppi": True} for task in metrics.TASKS}
+        details["ppi_affinity"] = {"skill": -0.5}
+        self.assertAlmostEqual(metrics.aggregate_pillars(details)["score"], 5 / 12)
+        del details["ppi_affinity"]
+        partial = metrics.aggregate_pillars(details)
+        self.assertAlmostEqual(partial["diagnostic_signed_score"], 11 / 24)
+        self.assertIsNone(partial["score"])
+        self.assertFalse(partial["rank_eligible"])
+        details["ppi_affinity"] = {"skill": 0, "invalid_reason": "malformed"}
+        self.assertIsNone(metrics.aggregate_pillars(details)["reward"])
+        details["ppi_affinity"] = {"skill": 0}
+        details["human_ppi"]["symmetric_ppi"] = False
+        self.assertEqual(metrics.aggregate_pillars(details)["invalid_tasks"], ["human_ppi"])
+
+    def test_deadlines(self):
+        section = (TASK_DIR / "task.toml").read_text().split("[verifier]")[1]
+        self.assertEqual(common.VERIFIER_SECONDS, float(re.search(r"timeout_sec = ([0-9.]+)", section)[1]))
+        self.assertLess(common.INFERENCE_SECONDS + common.SEAL_RESERVE, common.VERIFIER_SECONDS)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = ["grader", "--sealed", str(root / "run"), "--labels", tmp, "--output", tmp]
+            marker = root / "PUBLISH_BY"
+            marker.write_text(str(common.INFERENCE_SECONDS + common.SEAL_RESERVE))
+            with mock.patch.object(sys, "argv", args), mock.patch.object(grader, "time") as clock:
+                clock.monotonic.side_effect = [0, common.INFERENCE_SECONDS, float(marker.read_text())]
+                with self.assertRaises(TimeoutError):
+                    grader.main()
+                clock.sleep.assert_called_once_with(1)
+                (root / "INVALID").touch()
+                clock.monotonic.side_effect = [0]
+                grader.main()
+
+    def test_staging_exhausts_inference_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub, _ = _build_synthetic_benchmark(root)
+            pkg = root / "pkg"
+            _write_submission_package(pkg, "order_bias")
+            args = ["main", "--submission", str(pkg), "--input", str(pub),
+                    "--sealed", str(root / "run"), "--output", str(root / "out"), "--timeout", "3"]
+            with mock.patch.object(sys, "argv", args), mock.patch.object(main_verifier, "time") as clock, \
+                    mock.patch.object(main_verifier, "run_submission") as run, \
+                    mock.patch.object(main_verifier, "stage_swapped_ppi_input"):
+                clock.monotonic.side_effect = [0, 1, 4]
+                main_verifier.main()
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[-1], 2)
+                self.assertTrue((root / "INVALID").exists())
+                self.assertEqual(json.loads((root / "out/reward.json").read_text())["rank_eligible"], 0)
+
     def test_order_bias_dummy_collapses_to_chance_under_symmetric_ppi(self) -> None:
         # Construct 20 pairs where positives ALWAYS have len(seq_b) = len(seq_a) + 100
         # and negatives ALWAYS have len(seq_b) = len(seq_a) - 100.
@@ -325,6 +377,13 @@ class V4ProteinSequenceTests(unittest.TestCase):
             root = Path(tmp)
             try:
                 pub, priv = _build_synthetic_benchmark(root)
+
+                tune = root / "tune"
+                for task in metrics.TASKS:
+                    name = f"{task}.jsonl"
+                    labels = {r["example_id"]: r["label"] for r in common.jsonl(priv / name)}
+                    _write_jsonl(tune / name, [dict(r, label=labels[r["example_id"]])
+                                               for r in common.jsonl(pub / name)])
 
                 for mode in ("order_bias", "symmetric_content"):
                     run_dir = root / f"run_{mode}"
@@ -424,6 +483,33 @@ class V4ProteinSequenceTests(unittest.TestCase):
                     dev_report = json.loads(dev_out.read_text())
                     self.assertLess(abs(dev_report["score"] - reward["score"]), 1e-12)
                     self.assertLess(abs(dev_report["signed_score"] - report["signed_score"]), 1e-12)
+                    self.assertEqual(reward["rank_eligible"], 1)
+                    cmd = [sys.executable, str(TASK_DIR / "environment/evaluation/score.py"),
+                           "--labels", str(tune)]
+                    live = json.loads(subprocess.check_output(cmd + ["--submission", str(pkg_dir)]))
+                    self.assertEqual(live["tasks"], report["tasks"])
+                    self.assertEqual(live["score"], report["score"])
+
+                    # An otherwise complete replay missing only one orientation.
+                    sealed.chmod(0o700)
+                    name = "human_ppi_swapped.jsonl"
+                    (sealed / name).unlink()
+                    snapshot_path = sealed / "snapshot.json"
+                    snapshot_path.chmod(0o600)
+                    snapshot = json.loads(snapshot_path.read_text())
+                    del snapshot["swapped_ppi_files"][name]
+                    common.write_json(snapshot_path, snapshot)
+                    (sealed.parent / "READY").write_text(common.sha256(snapshot_path))
+                    partial = json.loads(subprocess.check_output(cmd + ["--predictions", str(sealed)]))
+                    self.assertIsNone(partial["score"])
+                    self.assertEqual(partial["invalid_tasks"], ["human_ppi"])
+                    with mock.patch.object(sys, "argv", ["grader", "--sealed", str(sealed),
+                                           "--labels", str(priv), "--output", str(grader_out)]):
+                        grader.main()
+                    fallback = json.loads((grader_out / "reward.json").read_text())
+                    self.assertEqual(fallback["rank_eligible"], 0)
+                    self.assertEqual(fallback["reward"], 0)
+                    self.assertIsNone(json.loads((grader_out / "report.json").read_text())["score"])
             finally:
                 for p in sorted(root.rglob("*"), reverse=True):
                     if p.is_dir() and not p.is_symlink():

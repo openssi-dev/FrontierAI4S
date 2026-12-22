@@ -19,6 +19,7 @@ import stat
 import subprocess
 import time
 
+import common
 from common import SCHEMA, SNAPSHOT_SCHEMA, jsonl, sha256, validate_input, write_json
 from metrics import PPI_SYMMETRIC_TASKS, TASKS
 
@@ -119,6 +120,7 @@ def stage_swapped_ppi_input(source_root, staged_root):
 
 
 def run_submission(submission, input_root, work, timeout):
+    deadline = time.monotonic() + timeout
     agent = pwd.getpwnam("agent")
     if os.geteuid() != 0:
         raise PermissionError(
@@ -177,7 +179,7 @@ def run_submission(submission, input_root, work, timeout):
                 cwd=submission, env=env, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True, preexec_fn=demote,
             )
-            code = process.wait(timeout=timeout)
+            code = process.wait(timeout=remaining(deadline))
         if code:
             raise subprocess.CalledProcessError(code, process.args)
     except subprocess.TimeoutExpired:
@@ -256,34 +258,49 @@ def seal_predictions(untrusted, sealed, input_manifest, untrusted_swapped=None):
     (temporary / "snapshot.json").chmod(0o444)
     temporary.chmod(0o555)
     os.replace(temporary, sealed)
-    (sealed.parent / "READY").write_text(sha256(sealed / "snapshot.json") + "\n")
+    ready = sealed.parent / "READY"
+    ready.with_suffix(".tmp").write_text(sha256(sealed / "snapshot.json") + "\n")
+    ready.with_suffix(".tmp").replace(ready)
+
+
+def remaining(deadline):
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise subprocess.TimeoutExpired("inference", 0)
+    return seconds
 
 
 def main():
+    start = time.monotonic()
+    finish = start + common.VERIFIER_SECONDS - common.EXIT_RESERVE
+    publish_by = finish - common.GRADING_RESERVE
     parser = argparse.ArgumentParser()
     parser.add_argument("--submission", required=True, type=lambda x: Path(x).resolve())
     parser.add_argument("--input", required=True, type=lambda x: Path(x).resolve())
     parser.add_argument("--sealed", required=True, type=lambda x: Path(x).resolve())
     parser.add_argument("--output", required=True, type=lambda x: Path(x).resolve())
-    parser.add_argument("--timeout", type=int, default=85800)
+    parser.add_argument("--timeout", type=int, default=os.environ.get(
+        "PEER_PROTEIN_INFERENCE_TIMEOUT_SECONDS", common.INFERENCE_SECONDS))
     parser.add_argument("--no-wait", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     os.chmod(args.output, 0o777)
     args.sealed.parent.mkdir(parents=True, exist_ok=True)
+    marker = args.sealed.parent / "PUBLISH_BY"
+    write_json(marker, publish_by)
+    deadline = min(start + args.timeout, publish_by - common.SEAL_RESERVE)
     validate_input(args.input)
     try:
         validate_submission(args.submission)
         work = args.output / "main"
         work.mkdir(mode=0o711)
-        start_time = time.monotonic()
-        untrusted = run_submission(args.submission, args.input, work / "pass1", args.timeout)
-        remaining = max(60, int(args.timeout - (time.monotonic() - start_time)))
+        untrusted = run_submission(args.submission, args.input, work / "pass1", remaining(deadline))
         swapped_input = work / "swapped-ppi-input"
         stage_swapped_ppi_input(args.input, swapped_input)
         untrusted_swapped = run_submission(
-            args.submission, swapped_input, work / "pass2", remaining
+            args.submission, swapped_input, work / "pass2", remaining(deadline)
         )
+        remaining(deadline)
         seal_predictions(
             untrusted,
             args.sealed,
@@ -295,20 +312,20 @@ def main():
         reason = f"{type(error).__name__}: {error}"
         write_json(
             args.output / "report.json",
-            {"status": "invalid_submission", "error": reason[:4000], "score": 0.0, "reward": 0.0},
+            {"status": "invalid_submission", "error": reason[:4000], "rank_eligible": False,
+             "score": None, "reward": None},
         )
         write_json(
             args.output / "reward.json",
-            {"score": 0.0, "reward": 0.0, "invalid_submission": 1.0},
+            {"score": 0.0, "reward": 0.0, "invalid_submission": 1.0, "rank_eligible": 0.0},
         )
         (args.sealed.parent / "INVALID").write_text(reason + "\n")
         print(f"invalid submission: {reason}")
         return
     if not args.no_wait:
         results = args.sealed.parent / "results"
-        deadline = time.monotonic() + 600
         while not (results / "reward.json").is_file():
-            if time.monotonic() >= deadline:
+            if time.monotonic() >= finish:
                 raise TimeoutError("trusted grader did not publish reward.json")
             time.sleep(1)
         for name in ("report.json", "reward.json"):

@@ -21,10 +21,21 @@ Two-service replay, mirroring `clinical-trial-modeling`:
   plus a flat `reward.json` (with both `"score"` and `"reward"`) to
   `/sealed/results`, which `main_verifier.py` copies to `/logs/verifier`.
 
-Failure handling: a malformed, missing, duplicate, or unknown prediction file
-zeros only that task (`skill = 0.0`) and records `invalid_reason`; setup
-failures (bad submission package, input hash mismatch, snapshot mismatch) abort
-the run and are therefore distinguishable from measured model performance.
+Ranking requires 11 valid tasks, including both PPI orders. Missing, malformed,
+duplicate or unknown predictions invalidate the submission. The report keeps
+per-task diagnostics, `invalid_tasks`, pillars and `diagnostic_signed_score`,
+with null official aggregates and `rank_eligible=false`. Harbor receives
+numeric zeros for `score`, `reward` and `rank_eligible` plus `invalid_submission=1`.
+The runner omits these evaluations from the score curve. Manifest and hash
+mismatches remain setup errors.
+
+The two services share a monotonic clock on the verifier host. Main publishes
+`PUBLISH_BY` atomically when it starts. Of 86,400 seconds, 120 are reserved for
+sealing, 480 for grading and 60 for copying results and exit. Validation,
+staging and both inference runs share the first 85,740 seconds.
+`PEER_PROTEIN_INFERENCE_TIMEOUT_SECONDS` can shorten that window. The grader
+uses the publication deadline even if it started earlier. Standalone grading
+can override the wait with `--wait-seconds`.
 
 Isolation boundary: inference runs in a container without the private labels
 and cannot modify inputs (read-only mount), inspect Pass 1 outputs during Pass 2

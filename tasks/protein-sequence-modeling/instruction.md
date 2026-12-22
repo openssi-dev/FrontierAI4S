@@ -34,6 +34,11 @@ the verifier evaluates every test pair in **both input orientations** `(sequence
 and `(sequence_b, sequence_a)` and computes `balanced_accuracy` from the symmetrized positive
 probability `p_sym = 0.5 * (p_ab + p_ba)`.
 
+Only complete submissions with valid predictions on all eleven tasks and both
+PPI orientations qualify for ranking. Partial results are diagnostic only.
+Run `python3 /workspace/evaluation/score.py --submission /workspace/submission --labels /workspace/data/tune`
+to evaluate both orders during development.
+
 Each pillar score is the arithmetic mean of its member task skills `v_k`, `signed_score` is the
 equal-weight mean of the four pillars, and the primary `score` (`reward`) is
 `clip(signed_score, 0.0, 1.0)`.

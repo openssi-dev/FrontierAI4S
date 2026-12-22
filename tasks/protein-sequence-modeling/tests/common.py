@@ -5,6 +5,14 @@ from pathlib import Path
 
 from metrics import TASKS
 
+# Both services run on the same host and share its monotonic clock.
+# Keep the outer limit in sync with task.toml (checked in the CPU suite).
+VERIFIER_SECONDS = 86400
+EXIT_RESERVE = 60
+GRADING_RESERVE = 480
+SEAL_RESERVE = 120
+INFERENCE_SECONDS = VERIFIER_SECONDS - EXIT_RESERVE - GRADING_RESERVE - SEAL_RESERVE
+
 SCHEMA = "peer-protein-input/v2"
 PRIVATE_SCHEMA = "peer-protein-private-labels/v2"
 SNAPSHOT_SCHEMA = "peer-protein-prediction-snapshot/v2"
@@ -20,7 +28,10 @@ def sha256(path):
 
 
 def write_json(path, value):
-    path.write_text(json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n")
+    # The other service treats the appearance of reward.json as completion.
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n")
+    temporary.replace(path)
 
 
 def contained(root, name):

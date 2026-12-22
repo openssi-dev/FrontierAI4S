@@ -36,7 +36,9 @@ python3 - "$out" <<'PY'
 import json, pathlib, sys
 out = pathlib.Path(sys.argv[1]); rows = []
 for f in sorted((out / "snapshot-scores").glob("*.json"), key=lambda p: int(p.stem)):
-    rows.append((int(f.stem) / 3600, json.loads(f.read_text())))
+    reward = json.loads(f.read_text())
+    if reward.get("rank_eligible", 1):
+        rows.append((int(f.stem) / 3600, reward))
 keys = sorted({k for _, r in rows for k in r})
 lines = ["\t".join(["hours"] + keys)] + ["\t".join([f"{h:.2f}"] + [str(r.get(k, "")) for k in keys]) for h, r in rows]
 (out / "curve.tsv").write_text("\n".join(lines) + "\n"); print("\n".join(lines))

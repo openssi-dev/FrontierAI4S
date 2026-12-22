@@ -408,7 +408,10 @@ def curve(root):
     for entry in entries(root):
         m = read_json(entry / "metadata.json")
         if m["evaluation_status"] == "completed" and research_entry(m, grace) and completed(entry):
-            rows.append((m["elapsed_seconds"] / 3600, read_json(entry / "reward.json")))
+            reward = read_json(entry / "reward.json")
+            # A completed evaluation may provide only a numeric fallback for Harbor.
+            if reward.get("rank_eligible", 1):
+                rows.append((m["elapsed_seconds"] / 3600, reward))
     keys = sorted({key for _, reward in rows for key in reward})
     lines = ["\t".join(["hours"] + keys)]
     lines += ["\t".join([f"{hours:.6f}"] + [str(reward.get(key, "")) for key in keys])

@@ -225,23 +225,30 @@ def score_task(task, truth, found, ppi_affinity_std=None, found_swapped=None):
 def aggregate_pillars(details):
     """Aggregate 11 PEER tasks into the 4 equal-weight V3 capability pillars."""
     skills = {}
+    invalid_tasks = []
     for names in SEQ_GROUPS.values():
         for task in names:
             entry = details.get(task, {})
             if entry.get("invalid_reason") is not None or "skill" not in entry:
+                invalid_tasks.append(task)
                 skills[task] = 0.0
             else:
                 skills[task] = finite_number(entry["skill"])
+                if task in PPI_SYMMETRIC_TASKS and entry.get("symmetric_ppi") is not True:
+                    invalid_tasks.append(task)
     pillars = {
         pillar: sum(skills[t] for t in names) / len(names)
         for pillar, names in SEQ_GROUPS.items()
     }
     signed_score = sum(pillars.values()) / len(pillars)
-    score = max(0.0, min(1.0, signed_score))
+    score = None if invalid_tasks else max(0.0, min(1.0, signed_score))
     return {
+        "rank_eligible": not invalid_tasks,
+        "invalid_tasks": invalid_tasks,
+        "diagnostic_signed_score": signed_score,
         "score": score,
         "reward": score,
-        "signed_score": signed_score,
+        "signed_score": None if invalid_tasks else signed_score,
         "pillars": pillars,
         "task_skills": skills,
     }

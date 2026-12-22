@@ -48,7 +48,7 @@ class FitnessTests(unittest.TestCase):
         self.assertEqual(len(set(metrics.TASKS)), 11)
         self.assertEqual(len(metrics.SEQ_GROUPS), 4)
         for name in (*fitness.TASKS, "solubility"):
-            self.assertEqual(metrics.aggregate_pillars({name: {"skill": 1}})["score"], 1 / 16)
+            self.assertEqual(metrics.aggregate_pillars({name: {"skill": 1}})["diagnostic_signed_score"], 1 / 16)
 
     def test_flip2_split_and_equal_landscapes(self):
         fitness = load_data_script("fitness")

@@ -75,8 +75,10 @@ eleven `OUTPUT_ROOT/predictions/<task>.jsonl` files. Every line has exactly:
   score vector per residue, list length exactly the length of the input
   `sequence`, each vector finite, nonnegative, positive-sum.
 
-A malformed, missing, duplicate, or unknown prediction zeros only that
-top-level task (`skill = 0.0`).
+Ranking requires valid predictions for all eleven tasks, including both
+orientations of human and yeast PPI. Missing, malformed, duplicate or
+unknown predictions make the submission ineligible. Partial metrics are
+diagnostic only. A numeric fallback reward of zero carries no rank.
 
 ## Scoring
 
