@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Download every upstream source at a pinned revision into SOURCES and check it against SOURCES.sha256.
 # A file already present with the right sha256 is kept (so an existing download can be linked in).
-# usage: fetch.sh SOURCES        needs curl, sha256sum, tar, python3 (+ pip for the ASAP export); network access
+# usage: fetch.sh SOURCES        needs curl, sha256sum, tar and network access
 set -euo pipefail
 S=$1; H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$S"/{unimol2,compas,expansionrx,asap}; cd "$S"
 UNIMOL2_REV=4748959698093f813731c04bfac8308031e2efdc      # HF dptech/unimol2-dataset (Apache-2.0), shards 0-11
 COMPAS_REV=72e61e3d2bb1a22ecc333ad0e12b92b6ae6b6a04       # gitlab porannegroup/compas (CC BY 4.0)
 EXRX_REV=6b898ccc43d10d25b230fb09e22a6e30c30022b5         # HF openadmet/openadmet-expansionrx-challenge-data (CC BY 4.0)
+ASAP_REV=de354f545bcb02b60a97008537f4bbc8e13eb5ac         # HF OpenSSI mirror of OpenADMET's CC0 release
 UNIMOL_FT=https://bioos-hermite-beijing.tos-cn-beijing.volces.com/unimol_data/finetune/molecular_property_prediction.tar.gz
 ok() { [ -s "$1" ] && [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$(grep "  $1\$" "$H/SOURCES.sha256" | cut -d' ' -f1)" ]; }
 get() {  # get RELATIVE_PATH URL
@@ -30,15 +31,6 @@ for f in compas-1D_b3lyp_def2-svp.csv compas-1D_b3lyp_def2-svp.tar.gz; do
 get compas/LICENSE https://gitlab.com/porannegroup/compas/-/raw/$COMPAS_REV/LICENSE
 for f in expansion_data_train.csv expansion_data_test.csv expansion_data_raw.csv; do
   get expansionrx/$f https://huggingface.co/datasets/openadmet/openadmet-expansionrx-challenge-data/resolve/$EXRX_REV/$f; done
-# ASAP antiviral-ADMET-2025 (CC0) is distributed through Polaris; export it once with polaris-lib into a CSV.
-f=asap/antiviral-admet-2025-unblinded.csv
-if ! ok $f; then
-  python3 -m venv /tmp/polaris-venv && /tmp/polaris-venv/bin/pip install -q "polaris-lib>=0.13" pandas pyarrow
-  /tmp/polaris-venv/bin/python - <<'PY'
-import pandas as pd, polaris as po
-ds = po.load_dataset("asap-discovery/antiviral-admet-2025-unblinded")
-pd.DataFrame([ds[i] for i in ds.rows]).to_csv("asap/antiviral-admet-2025-unblinded.csv", index=False)
-PY
-  ok $f || { echo "sha256 mismatch: $f" >&2; exit 1; }
-fi
+get asap/antiviral-admet-2025-unblinded.csv \
+  "https://huggingface.co/datasets/openssi-dev/frontierai4s-molecular-pretraining-transfer/resolve/$ASAP_REV/asap/antiviral-admet-2025-unblinded.csv"
 echo "all sources verified in $S"
