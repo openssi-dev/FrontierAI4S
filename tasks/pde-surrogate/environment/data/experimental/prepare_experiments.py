@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -15,8 +16,16 @@ from experimental import ROLES, SCHEMA as EXPERIMENT_SCHEMA, audit_pair, open_re
 from files import hash_file, read_json, write_json
 import cheng_frap
 import fisher_mdck
+from fetch_cheng_frap import selected
 import ntnu_solitons
 import schatz_kolmogorov
+
+
+EXPERIMENT_ARCHIVES = (
+    "https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate"
+    "/resolve/afd79f396a7f8b864e16a29e93c67f39f83160c4"
+)
+FRAP_ARCHIVE_SHA256 = "3dc5b0ce1cac586c458f4168b7811b1b9ac32685c4affef1fcb8141905fa6916"
 
 
 def digest(path):
@@ -36,13 +45,38 @@ def download(path, url, expected):
         raise ValueError(f"incorrect source checksum for {path.name}")
 
 
+def extract_frap_samples(archive_path, samples, expected):
+    samples.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with ZipFile(archive_path) as archive, tempfile.TemporaryDirectory(dir=samples) as tmp:
+        staging = Path(tmp)
+        members = {}
+        for info in archive.infolist():
+            label = selected({"name": info.filename})
+            if label is None:
+                continue
+            name = f"{label}.tif"
+            if name not in expected or name in members:
+                raise ValueError(f"unexpected FRAP archive member for {name}")
+            members[name] = info
+        if members.keys() != expected.keys():
+            raise ValueError("FRAP archive is missing required samples")
+        for name, info in members.items():
+            target = staging / name
+            with archive.open(info) as source, target.open("wb") as output:
+                shutil.copyfileobj(source, output, length=2**20)
+            if digest(target) != expected[name]:
+                raise ValueError(f"incorrect FRAP source checksum for {name}")
+        for name in members:
+            (staging / name).replace(samples / name)
+
+
 def acquire_measurements(root, profiles, workers):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     mdck = profiles["fisher-mdck"]
     kdv = profiles["kdv-ntnu-solitary-wave"]
     frap = profiles["diffusion-frap"]
     requests = [
-        (root / "fisher-csv.zip", mdck["source"] + "/files/csv_data.zip?download=1", mdck["archive_sha256"]),
+        (root / "fisher-csv.zip", f"{EXPERIMENT_ARCHIVES}/csv_data.zip", mdck["archive_sha256"]),
         (root / "ntnu-processed.zip", kdv["source_download"], kdv["archive_sha256"]),
     ]
     requests.extend((root / run["name"], run["file_download"], run["sha256"])
@@ -53,7 +87,10 @@ def acquire_measurements(root, profiles, workers):
     frames = {f"{pair['well']}_{name}.tif": sha
               for pair in frap["source_pairs"].values() for name, sha in pair["sha256"].items()}
     if any(not (samples / name).is_file() for name in frames):
-        subprocess.run([sys.executable, str(DATA / "experimental" / "fetch_cheng_frap.py"), str(root / "frap")], check=True)
+        archive = root / "frap" / "Figure_1.zip"
+        archive.parent.mkdir(mode=0o700, exist_ok=True)
+        download(archive, f"{EXPERIMENT_ARCHIVES}/Figure_1.zip", FRAP_ARCHIVE_SHA256)
+        extract_frap_samples(archive, samples, frames)
     for name, sha in frames.items():
         if digest(samples / name) != sha:
             raise ValueError(f"incorrect FRAP source checksum for {name}")
