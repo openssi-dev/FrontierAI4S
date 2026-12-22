@@ -1,0 +1,103 @@
+{
+  "schema": "pde-surrogate-experiment-lock/v1",
+  "experimental": {
+    "fisher-mdck": {
+      "family": "Fisher\u2013KPP",
+      "original_dataset": "ape2d/fisher",
+      "source": "https://zenodo.org/records/10594283",
+      "version": "10594283",
+      "status": "Qualified \u2014 Observation-Space Adaptation",
+      "license": "CC-BY-4.0",
+      "archive_sha256": "9f29aa50a205db4e1cef11836ae312cbf78f785e3a802d152f88bb0555e12a3c"
+    },
+    "diffusion-frap": {
+      "family": "Diffusion",
+      "original_dataset": "ape2d/diff",
+      "source": "https://zenodo.org/records/7963395",
+      "version": "7963395",
+      "status": "Qualified \u2014 Observation-Space Adaptation",
+      "license": "CC0-1.0",
+      "source_archive": "Figure_1.zip",
+      "source_archive_md5": "0917bd555defebbfa9413f31248d1e33",
+      "source_pairs": {
+        "validation": {
+          "well": "B4",
+          "peg_percent": 0.01,
+          "sha256": {
+            "before": "ce006cc0020bc5b14495341b1cd4632509930be5129d4d9259f34af94a0beb94",
+            "after": "d570ef464a206c59abfc7accc2dc1ebd1f4dc2823d8a0e4bf32f8e582883a26f"
+          }
+        },
+        "test": {
+          "well": "B5",
+          "peg_percent": 0.05,
+          "sha256": {
+            "before": "cdd959266924937c8e8ea98e1d640a4ab34baac60e8301e634ae995198be46c9",
+            "after": "b26c5f297fe0d382ab9f54c26948de02b2cda5d93bfe400a2cc9f0493ca8b31d"
+          }
+        }
+      }
+    },
+    "kolmogorov-schatz-piv": {
+      "family": "Kolmogorov Flow",
+      "original_dataset": "ape2d/kolm_flow",
+      "source": "https://doi.org/10.17605/osf.io/tez6c",
+      "version": "OSF tez6c, checksum-pinned dimensional PIV files",
+      "status": "Qualified \u2014 Observation-Space Adaptation",
+      "license": "Public research deposit; data-specific reuse license unspecified",
+      "runs": {
+        "validation": {
+          "name": "UVexp_Re19.75_dim_1.mat",
+          "re": 19.75,
+          "bytes": 730315249,
+          "sha256": "35293b5e6d2cf9d22692aff31ad2c2e8aa65adead1f3f1b18a9325bce67c37e4",
+          "source_file": "https://osf.io/4myh6",
+          "file_download": "https://files.osf.io/v1/resources/tez6c/providers/osfstorage/6064c4336f2ca100608f32d7?action=download"
+        },
+        "test": {
+          "name": "UVexp_Re19.80_dim_1.mat",
+          "re": 19.8,
+          "bytes": 729910640,
+          "sha256": "e06baf80c5583c8a67cb5e747b119c50b3963bbcd066e22200048fb7003e8cf3",
+          "source_file": "https://osf.io/92uc6",
+          "file_download": "https://files.osf.io/v1/resources/tez6c/providers/osfstorage/6064c4346f2ca100688eef39?action=download"
+        }
+      }
+    },
+    "kdv-ntnu-solitary-wave": {
+      "family": "Korteweg\u2013de Vries",
+      "original_dataset": "ape2d/kdv",
+      "source": "https://doi.org/10.18710/MRTNPI",
+      "version": "DataverseNO 1.0, Processed_mat.zip",
+      "license": "CC0-1.0",
+      "observed_spatial_rank": 1,
+      "status": "Qualified \u2014 Observation-Space Adaptation",
+      "archive_sha256": "b60c30e26751b088b7371aa18bd7780dc30f4601121e1a39c07765c090b8dd2f",
+      "source_archive": "Processed_mat.zip",
+      "source_download": "https://dataverse.no/api/access/datafile/276628",
+      "publication": "https://arxiv.org/abs/2511.05486"
+    }
+  },
+  "roles": {
+    "validation": {
+      "experimental_counts": {
+        "ape2d/fisher": 8,
+        "ape2d/diff": 1,
+        "ape2d/kolm_flow": 4,
+        "ape2d/kdv": 6
+      },
+      "experiment_sha256": "09934e6ea30c674f5e90385076d01f698803bd6306ac79a1ba037067f714f0b4"
+    },
+    "test": {
+      "experimental_counts": {
+        "ape2d/fisher": 8,
+        "ape2d/diff": 1,
+        "ape2d/kolm_flow": 4,
+        "ape2d/kdv": 2
+      },
+      "experiment_sha256": "7fdd1f57569c2060daf9452f15e5b63222194297bd3cdab048d9385b3ce1f3bc"
+    }
+  },
+  "simulation_validation_index_sha256": "6b034cc67b13da70f522e02def63e7f6524d4989d0edb829269bf6da88801270",
+  "simulation_test_index_sha256": "8c99a8b51d31070578c30ea632350d8733f4d265cab0a94e5b720027d0f96422"
+}

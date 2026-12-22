@@ -1,0 +1,2578 @@
+{
+  "schema": "frontier-original-train/v1",
+  "upstream_commit": "5de32a4bbb16a522bb1481f9e94aec9ac2a4d864",
+  "upstream_task_tree": "6b80dc5fe7e445b800a1c3d0f2a3311d972360b8",
+  "upstream_split_sha256": "00ffcf0501876f3e971f4252a71113ef252e7d80f2ee0f252f5440af4a548ea6",
+  "upstream_sources_sha256": "f5b75d99f58609175ec3e9f3bde4844573852807133e5848f4e226b05751e96f",
+  "context_frames": 4,
+  "n_steps_out": {
+    "ape2d": 26,
+    "well": 30,
+    "pdearena": 10
+  },
+  "n_steps_out_long": 96,
+  "files": [
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/burgers",
+      "file": "burgers.hdf5",
+      "trajectories": [
+        0,
+        480
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "78d1e4971952fd20179e463f2b75505b3d886263de6cb63340a8bbfd409d0a63",
+      "bytes": 9437411800,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/decay_turb",
+      "file": "decay_turb.hdf5",
+      "trajectories": [
+        0,
+        540
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "a4ac5727ae4c362d6b0e2839a7b3584d78907cef10434171a91bcdc930de49c6",
+      "bytes": 4719844432,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        1,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/diff",
+      "file": "diff.hdf5",
+      "trajectories": [
+        0,
+        480
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "dd206cd8a2827530c91755ed3d6960f5e9d2e50cffa0d762199e22173be6e83b",
+      "bytes": 4719844432,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        1,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/fisher",
+      "file": "fisher.hdf5",
+      "trajectories": [
+        0,
+        480
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "6a2281d8375faa40ad2f568627bee8b8e77c72b9a0aa31bfba1ad981229495de",
+      "bytes": 4719844432,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        1,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_alpha",
+      "file": "gs_alpha.hdf5",
+      "trajectories": [
+        0,
+        90
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "e21155ec20412a197e9f12f1f0b6f62c203e68861f553b54c13503fb4cedc828",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_beta",
+      "file": "gs_beta.hdf5",
+      "trajectories": [
+        0,
+        90
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "dff37075596e095d3d103bbd4dfdf07b347f98a9ab09d906e3add349de6ad9fd",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_delta",
+      "file": "gs_delta.hdf5",
+      "trajectories": [
+        0,
+        72
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "7ff58c408f895206f4bae813fa727a907c59bd069db4e6edcd8f966bf266368d",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_epsilon",
+      "file": "gs_epsilon.hdf5",
+      "trajectories": [
+        0,
+        90
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "f73161bcded43bb86113ffb88fe0070476f510b981de850bb3b7a2e4011a96f2",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_gamma",
+      "file": "gs_gamma.hdf5",
+      "trajectories": [
+        0,
+        90
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "1b168ce6685b2e0f5fca47e255acf678d4b80961dad239783c698973d38eaa36",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_iota",
+      "file": "gs_iota.hdf5",
+      "trajectories": [
+        0,
+        72
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "be37b5abb960aca2418b22c88a374f9afe957c9d6f84b8f440ee0066d04b2dbf",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_kappa",
+      "file": "gs_kappa.hdf5",
+      "trajectories": [
+        0,
+        72
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "44d97dd9fd4b94569dfd4292361d5acc2d6b7bfcaff1b7592b1631d0c600e69b",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/gs_theta",
+      "file": "gs_theta.hdf5",
+      "trajectories": [
+        0,
+        72
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "1f44f8d758490da2faee7cef9f60e5712dfa45fe3c73ce61899023b783b15b10",
+      "bytes": 1573084240,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/kdv",
+      "file": "kdv.hdf5",
+      "trajectories": [
+        0,
+        480
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "2a5c662cffa370e27568fe6decbb0ed2bb978d136ef77dca15553991eec4278c",
+      "bytes": 9438436432,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        2,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/kolm_flow",
+      "file": "kolm_flow.hdf5",
+      "trajectories": [
+        0,
+        540
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "f2177a4a2a923412e90fb0afb158c1c27aa34d881da4f7461f43e5c59dfdf4a8",
+      "bytes": 4718819800,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        1,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/ks",
+      "file": "ks.hdf5",
+      "trajectories": [
+        0,
+        540
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "3da060cadc32c16f84133b4c605c8d9d4ab1b95711a5adda2190a8fd426cdf29",
+      "bytes": 4719844432,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        1,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "ape2d-full",
+      "dataset": "ape2d/sh",
+      "file": "sh.hdf5",
+      "trajectories": [
+        0,
+        480
+      ],
+      "repo": "thuerey-group/pde-transformer-ape2d-full",
+      "revision": "fa711d56a1a58705c3d8e889830b459fd92733f0",
+      "license": "MIT",
+      "sha256": "2e479c6aaff315725bd1fa1cea251492556b17a5eed3428d0af82b941edfc9fc",
+      "bytes": 4719844432,
+      "upstream_trajectories": 600,
+      "trajectory_shape": [
+        30,
+        1,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_0.03.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "28bf420ba755421e485b93257538456586fffa661629af78d702ab4bc33aa07d",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_0.06.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "79294070bcb0d16d55afa198902495d9f0b5f9f230396dc9e09f6e53a771f2c8",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_0.10.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "1534cddf841b9ad0cea419d091bbef470c6bdfee8d64d58cc45b9bcc7162d01d",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_0.18.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "bc299be9ca49c1cc5ff9a295ab7f56ff0905bfb6cbcbb6ffbbcc2802dd3b009d",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_0.32.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "2d8551a0513e1bf3372ffb401b820467b154c4125edb34344fed7c5339839e1e",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_0.56.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "fe0441e70db85ba142185992f94d38253d28af42e5f2c1fa75c4b5ed44d07d1b",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_1.00.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "7ac5fec8803d79d55d83c783f3a571d1ed65b0d5b4294954c37bd39ccb1e591e",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_1.78.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "8b9e27c459451608176a705cb6ba624ec1906b3b9e7ab73ca0852316da4e715c",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-turbulent_radiative_layer_2D",
+      "dataset": "well/turbulent_radiative_layer_2D",
+      "file": "data/train/turbulent_radiative_layer_tcool_3.16.hdf5",
+      "trajectories": [
+        0,
+        8
+      ],
+      "repo": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "sha256": "b48663418fe3523f9d56c800ef86775a8c360142a4f66f2075cd00c707217eb8",
+      "bytes": 654311424,
+      "upstream_trajectories": 8,
+      "trajectory_shape": [
+        101,
+        4,
+        128,
+        384
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_1.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "4ea15b3238bc1389411d0fd9a425216df3fe1756e2e98330e1ccd5976734a7bb",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_1.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "812bda50ed84b982fa7d29bab9c45bc7544b49d53642fb8108b85d67d1ce55ce",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_1.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "45c39200e7ef1a8bb43ee9e2d7a4cae3b6613a2f6477e0a9ab207b01f5c6ede2",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_1.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "77dcf028b4f1757ad30d2e9e4e4c1a1415efe17189c799af6b5c7b7ca763aa68",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_1.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "2fd6721edf9864886bee5efa347e20045c445d13dab91d81c11158f6cccbdd0b",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_11.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "e64bf07f1c0cbbf54041e0204ddc3de2c0eb55156f879f06d101f117a142594a",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_11.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "aabce3ff0107d7644e68b727aaf337e833921c360775b8dee7796b3389138039",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_11.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "719c0dccc2433438c8106fb1d3f6b8e11ba2cd5af91fbd97848502252603f124",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_11.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        1
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "1e2ecba9baffa47ffb08e9c2ab88da8010355c558f382cfb61f6e5741dbe517a",
+      "bytes": 276824064,
+      "upstream_trajectories": 1,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_11.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "060c1b0bb526137e65083ef8d63ee297133574e389b70df86200a60795d15a4a",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_13.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "5b81806e67669cc72c442e728e56cc2578fa646fbe7728f5d25e43d84623d060",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_13.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "999db528327db1529c6afd4602a04b3f3418446439b43287092cb8f27226496b",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_13.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "b83fbcaf47600463d277a10b757cb03214d9b0f9a289ad24609fa948e2738cec",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_13.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "8f0d3fdb4324359ce4c866ed725261a7bb62d2ab7735b6c56c1e36f71db1b705",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_13.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "54b7148a1e3d2b63ece6da73e4ff334c83d1017860bf053a3444e1a952d8a4d6",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_15.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "c3a821ad1e7e509238b4bf4f2cf97c6f60a3bc021a32f85ef32f6806fdf32a27",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_15.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "efc2c6fc31c830bcea708f392f006954acb9c2d2d3bf20a9efc89549653bf485",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_15.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "da540044c20a4d60801a9ab44135f4098aa59c48b6ee77bc9033a42efb23fad3",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_15.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "2dc5ad0a24c88324daca009a9602adcbe81f8b6196d355c80259cba4ed0a2352",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_15.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        2
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "7a06f70f17d7adc719d0b443908f4ac1dfd832a8c4347ee0f0cbc25f02c7996a",
+      "bytes": 511705088,
+      "upstream_trajectories": 2,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_17.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "210d966422537459df1d5847c51604d080d926a21fa296f7b75e91b577502e24",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_17.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "4b6146264510272846c8b246247067bcbd066120ec8fd05f184e4a6d1b342d2c",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_17.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "a7e635789726f574b2fd99046c8f68674747e8d6d212a910074129f074217c6d",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_17.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "a44db56ab2d5ae7d35a7e8a96fb86ddfc6db8feff856f2ba7c5b1e0c2a73d468",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_17.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "753f09d2e337e514cf68be1fb2bebd1b7f526b47bc08d32bc77ea3a81511b832",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_3.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "a7613e906ae9d1c9ea7aa3211b93956b421482703733ef70ef1177f632bcb507",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_3.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "16543d55b6534097c5d58a2ffcfb48259e8c5f8ec296f45b95a16f980106fb65",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_3.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "f23be9bcee50f00aa22ff06b01422c676c467dceb1c886be2c248facadd75404",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_3.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "6fce4a8c03d8f4965dc5f4ec864880e26a474b55f2ec0e196afaa02867370a37",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_3.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "1852adfd566edcae550c8d9b01da4b91bf7497a16d7d07f084f884d1395528e7",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_5.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "3e1a526d68d42ae02f90d94bf2ead11109a69ea92423c266ffa1b9b12ccedce0",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_5.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "c1a4346fe3d2830ed72d32cb2636025b6bea76014c1ba5bbe1a4bd437cc7fbc2",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_5.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "3ad1c3e69558f0faf226228f7ef5b6463e866e490af4f7266a9df78b4a05296b",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_5.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "78783fee7021506ce7fffcb8ec1227cd6666d0e0099b90df8b20f46176b9acc7",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_5.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "5c7f5a0d8023ccecb592fb98679cb33ca007d795d7ac9fbcdfabb9bb55dd91a3",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_7.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "cf6d1c8ddb199a33b18dff38229623b4687892f5d3fa393b50e8a63059df628a",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_7.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "55000fcb6f9cb46a22666b353dbb59364b07f2159270b7645b3c43ce81e88997",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_7.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "3c342f8d8f963b674be3baaeae927762d7123829f79eab5266804d759580fa2b",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_7.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "a663b92cd97f216c63fb867e7c1dad44c1df9ee615e5dcf7bb050a8a471809e8",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_7.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "c5f2c52316ce67d0dcf11242f1a5ebdf8dfb65d34f5f3f1ec162c02d5094ed26",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_9.0_alpha_-1.0.hdf5",
+      "trajectories": [
+        0,
+        3
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "d5d010cbd9ac9a75a0a331680f3900e75e6b1a6ac60ea4f463d7dbaf01951deb",
+      "bytes": 738197504,
+      "upstream_trajectories": 3,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_9.0_alpha_-2.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "dd0dc7e319dff909aa31bc914b1a9f03af20b01ef4231067fb14cddd7f841fad",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_9.0_alpha_-3.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "221cf786bde49961b7a57dd9218fb2fb0bdac09e33403579378fa269efe44344",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_9.0_alpha_-4.0.hdf5",
+      "trajectories": [
+        0,
+        4
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "a44ce3b475971af02c3d6500605d8535618cb5dd896a9b941d4e3bd457cec270",
+      "bytes": 973078528,
+      "upstream_trajectories": 4,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "well-active_matter",
+      "dataset": "well/active_matter",
+      "file": "data/train/active_matter_L_10.0_zeta_9.0_alpha_-5.0.hdf5",
+      "trajectories": [
+        0,
+        5
+      ],
+      "repo": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "sha256": "d930d982dd6892c969e2a3d3aa7eed02f5387871b4745150f277463988a6c7ca",
+      "bytes": 1199570944,
+      "upstream_trajectories": 5,
+      "trajectory_shape": [
+        81,
+        11,
+        256,
+        256
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_126288_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "b1bc83302deb91699198058399e4fe78adc778ac03021e2e6f78b05163443cbe",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_142103_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "73bff7a77da820640832911c7445a2036e5195a2e9d5869286004d5b913ffe5b",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_144307_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "5c5318f9fb60294877f149137e989cb55296f6c113ba8ea83badba8f80377fec",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_153264_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "e1617fd90a86d53bbf9b0b6e95496686246a7ccc688ded9b61d17dc9b066d481",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_198010_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "1e3fbaa77896b415d207d2efcac5e50b34bc31fa9ebcdb39a505dd84ac89ded0",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_234461_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "6cc85950cd5bf56f8852f89f06f4c92e3925717660ed524bb221acbeb71efe53",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_238834_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "b7744a72b45ef1c50dc665825775839f0909d3eedc08682fe6b2381439c4b071",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_296423_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "640664cf06b061dfeb93f3d510d8407d420762f4f8f21244b99f8f2e7ca5d4f9",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_337393_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "e786824a0b9797345c81086f00d8c534012ad50434d958c90d01a57cd3013c28",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_350040_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "c8d63f5aaf7a0d084ee2d8577d546056f0a823138bee712bd628c58a3d9a1de1",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_391455_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "044a456daee36968bb955eb8118957b36103789baba3a61deb6da0a540624d47",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_392020_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "d5a6d203dc3a7a9fe887146a8bf4a9a254a9935b280560b401eb2f677b06d4c0",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_403221_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "67a4d1dd4797b8f3028b01a1fe54d612d50edafc4ff053856bcf1d65f0e7d449",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_415374_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "d29502f14fa3fc40b2d427317c53b281b95252ffe99c8d0a39dfe449d8b4f471",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_429773_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "05070521fe54fc37debe1f1b164fae3d886fc7b324a9cbbf279a0747e7f1a073",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_431752_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "01a9bd142f7ad46444b2105bd130dcf8e2fd89d0bb47915266534f9c46876d7e",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_433143_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "cd74e0b3fe9870502ba587b580cae57528a54954269ff2ee9863669d9de0c3f6",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_445636_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "19a9d79aaca34164144bf72894c6b9527fd9a1172bfdf354d44f6aa907128a46",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_452245_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "7eafdb77770beb306ea2ccdc662d99a968bcb99101971accb15d1f743fd1634e",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_453445_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "37ad1b981c2a7381a8e7d4ecd356063ed3f30fdc64dab0ac8d828c1684c7c614",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_471651_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "130484e2a6df2a67ae1f7e6066b0a212ba46d95af84c061702d3075a6ee1c1c6",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_496019_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "7e52246e5c14221f69b70043f5b81c1db0cdee3e0ed90f603e41688b74346b0f",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_509578_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "4f5af317ebdc77ebe39af29f2811e56fd26cf5c41e671a4645f9840da6e7606a",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_516076_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "2cc601a855859ca981d82237ab2513701c28007e3287affdd37ab5dfb852d998",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_540888_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "23ef3d41d3710f4d44b5cfde822b0096c84e481f32fa7a8d924093a72945cd60",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_585598_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "03619d8fc1806dbc32ed282ce75d84ef77f3236e8cd81b2349dbf9aad17a2bb7",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_588419_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "2237c6c89cf62a4a353e7f550f27796af8077ad84b62a1f5ebefc1aaef93d159",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_597635_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "c46d3d255e6aaf1ba7c2c45eda716a590981540ca84cad4325f28fee2c2985a5",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_597861_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "49eabdccd098df3025115c8c16d276349476c2ea8b1a5a344caf5a8e435fc8cf",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_600790_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "9b41c6ee01d8bfdd6501533c65b1ece157b0df47f367e6eeeb70ac1e6ae913b1",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_61749_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "877f90f5d77ee1d4bdf6825fd0bd6f08fad13034d33cfe00d4de59e3000a13a8",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_61991_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "09e1e0d23494f22f43cf293c176c069fea004dc2d865faadbcd3e56cea3fbf1f",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_646044_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "70992b7069e8bd11474b0cc48909764239a1af84303799c18b6cb504dc38657b",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_666597_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "ee71a13b9ad30cd9e1d7c16e1efed1eadec68b29a9f8d78d4156241f3a99eee8",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_766153_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "0fd4923574e71c231d4c73b4640479afa1fc87d38e8f63778746d2009032f5af",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_772245_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "caa902d8c03ce71c2fde1dc49ff312b3bc3b19180a2b187ea3c2faf4d7ea5215",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_788727_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "e6ca0e2814cb6dbd3308938c75e28f7577c2aaa295f72bcb22fe7e611bd3f927",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_792179_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "3e910a10ccf3d4a8ad1b05ca421f0b6237bfcef5b5dad531690438a4243151bb",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_795128_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "ae0af6f95a78978940bc651c8345c30cf729bc7e92586ed7ba80e99c184dd5e2",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_795933_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "46991d2eadf0ba142b56c52bc832cabf5a45137f6298ee1ef6e731f6bfad728b",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_806439_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "9ed4503e4c588589b1eb7ac8283db42ee09e4b0dc954c52e37860ae56a6cb3fd",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_857042_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "c19f484420f0e69f6a35d7cde820eb55f2cb4f62ee72df3952669868ad1f4665",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_857466_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "d30e06260bff180781800ffcd78691ded264f40e3e2713d81cd1d983f8cc11ba",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_874947_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "0d3a001fa41ee3a90ce205314c3a98cbc53f4414da8fb5c7c29c82437ffc2c19",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_891593_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "ab125e1dcb6c29c7c2e917b3b68c0bfb481b5e04aaf08a46f16c3fc988fbcf92",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_901448_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "590f1def45a5413863038a773951c8743258161ea91c55f2321f6bc18f24b410",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_946191_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "de532b27316ac7a0cb2e1e8018fe17ce7392f84614aa8cd741e2b03a8cd85402",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_950647_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "d439e2d4b8e9fcde0e269b02ef6273c9da48a30db40092f4d4e543c34cbb1b5e",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_954413_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "dc13aa55678e9d5f3ead174d3bf77f9bda53ef259792ee3e06e89ac991283d98",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_97473_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "40535dff429e15ebc91ede97361dfe6ce6edc695102e79d3d532ab75c3b2a6a5",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_975533_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "18395862a300c13b7efb6aa1d9242370f89790066cc32afc11e72d2305746eb9",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    },
+    {
+      "source": "pdearena-ns",
+      "dataset": "pdearena/navier_stokes_2d",
+      "file": "NavierStokes2D_train_991670_0.50000_100.h5",
+      "trajectories": [
+        0,
+        100
+      ],
+      "repo": "pdearena/NavierStokes-2D",
+      "revision": "cd99556a883a20acb9102c1f4bfdfae66ae33495",
+      "license": "MIT",
+      "sha256": "64c42a93257ad56ca65e0efcf112ce358045735c5541cacb560f096923554c9c",
+      "bytes": 550726984,
+      "upstream_trajectories": 100,
+      "trajectory_shape": [
+        14,
+        3,
+        128,
+        128
+      ]
+    }
+  ]
+}

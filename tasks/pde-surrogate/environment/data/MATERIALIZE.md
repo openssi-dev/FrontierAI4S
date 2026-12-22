@@ -13,33 +13,37 @@ data_root=/data/pde-surrogate
 runner/prepare.sh pde-surrogate "$data_root"
 ```
 
-The runner fetches the derived release into `agent` and `verifier` under `data_root` and writes
-the default data env file. That release contains the split heads and tails. Complete the agent
-directory with the upstream files referenced by the training and validation pools. Materialize the
-verifier's complete held-out view directly from upstream into a separate directory, so the
-materializer can verify the original upstream checksums.
+This command fetches the pinned training heads, fills the train/validation pools,
+materializes the complete upstream simulation verifier view and stages both experimental
+roles. It writes `TASK_DATA_DIR` and `TASK_PRIVATE_DIR` to the runner environment file.
+Add `$data_root` to `MOUNT_ROOTS` if it is outside `EVAL_ROOT`.
 
-Run the following with a Python environment that has `huggingface-hub==0.36.2` and `h5py==3.16.0`:
+- `agent/` holds the four simulation sources and the release and materialization receipts.
+- `verifier-upstream/` holds the original simulation verifier data and the measured
+  test cohort in `experimental/test/`.
+- The broker mounts only `verifier-upstream/simulation-validation/` and
+  `verifier-upstream/experimental/validation/` read-only.
+- `measurement-cache/` holds the source downloads. Existing staged roles are checked
+  against the lock on repeat runs. Use a fresh root to replace an incompatible split.
+
+For an existing complete `agent` and `verifier-upstream` layout, install
+[the preprocessing pins](experimental/requirements-experiment.txt) and run
+`python3 environment/data/prepare_combined.py "$data_root"` from the task directory.
+
+## Check the combined release
+
+Run this from the task directory to verify the pinned HF metadata before downloading payloads.
 
 ```bash
-materializer=tasks/pde-surrogate/environment/data/materialize.py
-split=tasks/pde-surrogate/environment/data/split.json
-
-python3 "$materializer" "$data_root/agent" --pools "$split" --sources -
-python3 "$materializer" "$data_root/verifier-upstream" --manifest "$split" --sources -
-
-export DATA_ENV_FILE="$EVAL_ROOT/pde-surrogate-full.env"
-printf 'TASK_DATA_DIR=%s\nTASK_PRIVATE_DIR=%s\n' \
-  "$data_root/agent" "$data_root/verifier-upstream" > "$DATA_ENV_FILE"
-export MOUNT_ROOTS="${MOUNT_ROOTS:-} $data_root"
+python3 environment/data/materialize.py /data/pde-surrogate/agent --from-release --subtree train --plan
 ```
 
-The agent directory needs both `release-receipt.json` and `materialize-receipt.json`. The
-verifier's upstream directory needs `materialize-receipt.json`. The materializer writes these
-during the two preparation steps. If preparing without the runner, fetch the training heads into
-the agent directory first with `materialize.py DEST --from-release --subtree train`, then run
-the two upstream commands above. Use `--plan` with either upstream command to see which files it
-will download.
+The [combined manifest](https://huggingface.co/datasets/openssi-dev/frontierai4s-pde-surrogate/blob/84fa085b61631b54150efb1ef06d027e427ee98a/combined-v1/manifest.json)
+binds the simulation inventory to the split, source and training locks, experimental lock and
+preprocessing requirements. Preparation stops if any checked-in copy differs. The release
+receipt records the HF revision and both manifest digests. The simulation payload is unchanged.
+The runner still fetches observations from their original sources and stages them outside the agent
+mount. Use a fresh root when switching from a training-only cache that lacks validation trajectories.
 
 ## Sources and file layout
 
@@ -59,3 +63,9 @@ Each file lands under its source directory, for example `ape2d-full/<name>.hdf5`
 `well-active_matter/data/train/<name>.hdf5`. The agent's entrypoint checks that any shared
 corpus files in its mount contain only training and validation trajectories. See
 [upstream licenses and attribution](UPSTREAM_LICENSES.md) for usage terms.
+
+## Preparation code
+
+Run `materialize.py` and `prepare_combined.py` from this directory or use the runner above.
+The shared manifests and locks live beside them. `simulation/` builds splits and validation windows,
+`experimental/` prepares measured cohorts, and `release/` builds and publishes pinned data releases.

@@ -15,17 +15,18 @@ RUN grep -vE "^(torch==|#)" /opt/runtime/requirements.txt > /opt/runtime/req-not
 RUN git init -q /opt/the_well && \
     git -C /opt/the_well fetch -q --depth 1 https://github.com/PolymathicAI/the_well.git ad50de0e8861380d7c4d62c0503c654710f026e7 && \
     git -C /opt/the_well checkout -q --detach FETCH_HEAD && rm -rf /opt/the_well/.git
+ENV PIP_NO_INDEX=1
 # The workspace includes the task documents, data documentation, baselines, references,
 # and development evaluation. The datasets are mounted alongside their documentation.
 COPY instruction.md /workspace/instruction.md
 COPY environment/contract.md /workspace/contract.md
-COPY environment/data/README.md environment/data/AUDIT.md environment/data/split.json environment/data/split_smoke.json environment/data/sources.lock.json /workspace/data/
+COPY environment/data/README.md environment/data/AUDIT.md environment/data/split.json environment/data/split_smoke.json environment/data/sources.lock.json environment/data/training.lock.json /workspace/data/
 COPY environment/baseline /workspace/baseline
 COPY environment/references /workspace/references
 COPY environment/evaluation /workspace/evaluation
 COPY environment/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY environment/data/check_agent_mount.py /opt/pde-surrogate/check_agent_mount.py
-RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /workspace/submission /workspace/research
+RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /workspace/research
 WORKDIR /workspace
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["bash"]

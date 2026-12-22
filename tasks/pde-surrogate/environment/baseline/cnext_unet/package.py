@@ -8,15 +8,16 @@ The package reproduces the trainer's formatting: z-scored frames stacked time-ma
 the model predicts the next z-scored frame, rolled out by shifting the window.
 """
 import argparse
-import errno
 import json
 import os
 import shutil
-import time
+import sys
 from pathlib import Path
 
 import torch
-import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from publication import publish, training_declaration
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", required=True); ap.add_argument("--dataset-dir", required=True); ap.add_argument("--out", required=True)
@@ -24,6 +25,7 @@ ap.add_argument("--dataset-name", required=True, help="task dataset name this pe
 ap.add_argument("--init-features", type=int, default=42); ap.add_argument("--blocks-per-stage", type=int, default=2)
 ap.add_argument("--checkpoint", default="", help="checkpoint inside --run to wrap (default: best.pt when present, else the newest *.pt)")
 a = ap.parse_args()
+import yaml  # noqa: E402
 # assemble in a staging directory next to --out and swap it in with one rename at the end, so a reader of
 # --out (for example /workspace/submission) never sees a half-written package
 run, final = Path(a.run), Path(a.out).resolve(); final.parent.mkdir(parents=True, exist_ok=True)
@@ -78,7 +80,8 @@ inp, out = Path(sys.argv[1]), Path(sys.argv[2]); (out / "cases").mkdir(parents=T
 for case in json.loads((inp / "index.json").read_text())["cases"]:
     with h5py.File(inp / "cases" / f"{case['case_id']}.h5") as f: x = f["input"][()].astype(np.float32)
     K = int(case["n_steps_out"])
-    if x.shape[1] != C:                       # not this model's dataset: predict persistence (scored honestly)
+    if case["dataset"].startswith("experimental/") or x.shape[1] != C:
+        # Measurements use context-only persistence in their observation space.
         pred = np.repeat(x[-1:], K, 0)
     else:
         z = torch.from_numpy((x - m) / s).to(device)                # (T, C, X, Y) z-scored
@@ -95,16 +98,8 @@ print(f"wrote predictions to {out}")
 (out / "infer.sh").chmod(0o755)
 json.dump({"contract": "pde-surrogate-rollout/v1", "name": f"cnextunet-well-recipe-{a.dataset_name.split('/')[-1]}",
            "description": "CNextU-net trained from scratch with The Well's published recipe on one transfer dataset (per-dataset reference)",
-           "parameters": sum(v.numel() for v in state.values()), "context_frames": 4, "sources_used": [a.dataset_name],
+           "parameters": sum(v.numel() for v in state.values()), "context_frames": 4, **training_declaration(), "training_dataset": a.dataset_name,
            "pretrained_assets": []}, open(out / "model_manifest.json", "w"), indent=1)
 (out / "README.md").write_text("# CNextU-net reference package\n\nSee environment/baseline/cnext_unet/README.md.\n")
-old = final.parent / f".{final.name}.old-{int(time.time())}"
-if final.exists():
-    try:
-        os.replace(final, old)
-    except OSError as error:        # a directory from a lower image layer cannot be renamed on overlayfs
-        if error.errno != errno.EXDEV:
-            raise
-        shutil.copytree(final, old, symlinks=True); shutil.rmtree(final)
-os.replace(out, final); shutil.rmtree(old, ignore_errors=True)
+publish(out, final)
 print(f"packaged {ckpts[-1]} -> {final} ({cfg['fields']})")

@@ -97,7 +97,7 @@ def load_prediction(path: Path, shape):
     return arr, None
 
 
-def score(input_dir: Path, truth_dir: Path, output_dir: Path):
+def score(input_dir: Path, truth_dir: Path, output_dir: Path, *, observed_metrics=None, group_for_dataset=None):
     index = json.loads((input_dir / "index.json").read_text())
     if index.get("contract") != CONTRACT:
         raise SystemExit(f"index.json contract {index.get('contract')!r} != {CONTRACT!r}")
@@ -107,6 +107,7 @@ def score(input_dir: Path, truth_dir: Path, output_dir: Path):
         with h5py.File(truth_dir / "cases" / f"{cid}.h5", "r") as f:
             target = f["target"][()].astype(np.float64)
             fields = [str(x) for x in f.attrs["fields"]]
+            valid = f["target_valid"][()] if observed_metrics is not None and "target_valid" in f else None
         if not np.isfinite(target).all():
             # staged from the pinned data by the verifier itself: a non-finite target is a data or
             # grader fault, never a measured model score, so it aborts scoring instead of becoming a 0
@@ -116,6 +117,8 @@ def score(input_dir: Path, truth_dir: Path, output_dir: Path):
             failures.append({"case_id": cid, "dataset": ds, "reason": reason})
             per = np.full((target.shape[0], target.shape[1]), VRMSE_MAX)
             nj = np.full(target.shape[0], VRMSE_MAX)
+        elif valid is not None and not valid.all():
+            per, nj = observed_metrics(pred, target, valid)
         else:
             per, nj = vrmse(pred, target), nrmse_joint(pred, target)
         by_step = per.mean(axis=1)
@@ -139,7 +142,8 @@ def score(input_dir: Path, truth_dir: Path, output_dir: Path):
         datasets[ds] = d
     groups = {}
     for ds, d in datasets.items():
-        g = "ape2d" if ds.startswith("ape2d/") else ("pdearena" if ds.startswith("pdearena/") else ds)
+        g = group_for_dataset(ds) if group_for_dataset else (
+            "ape2d" if ds.startswith("ape2d/") else ("pdearena" if ds.startswith("pdearena/") else ds))
         groups.setdefault(g, []).append(d["vrmse"])
     groups = {g: {"n_datasets": len(v), "vrmse": float(np.mean(v)), "reward": reward_from_vrmse(float(np.mean(v)))}
               for g, v in groups.items()}

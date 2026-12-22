@@ -1,13 +1,12 @@
 # Baselines
 
-Reference implementations verified in this setup. Each one runs in this workspace and publishes a
-package that follows `/workspace/contract.md`. `RESULTS.md` in each directory holds the numbers
-we reproduced with the independent verifier. No weights are shipped.
+Start with the [CNextU-Net training recipe](cnext_unet/README.md). Each
+predictor publishes a package for the independent verifier. Learned models
+train from random initialization. No weights are shipped.
 
-| baseline | what it is | reward |
-| --- | --- | ---: |
-| [`starter/`](starter/) | 473k-parameter channel-shared U-Net across every dataset; proves train → publish → replay | 0.3127 |
-| [`cnext_unet/`](cnext_unet/) | The Well's CNextU-net recipe (18.6M) trained from scratch on PDEArena; one model per dataset | 0.3447 |
-
-For scale: persistence scores 0.2827, the spatial mean of the last frame 0.3105, and the exact
-continuation 1.0.
+| Predictor | Combined validation | Combined test |
+| --- | ---: | ---: |
+| [CNextU-Net starter](cnext_unet/RESULTS.md) | **0.364687** | **0.348425** |
+| [Small U-Net smoke test](small_unet/RESULTS.md) | 0.304192 | 0.302760 |
+| [Spatial mean](controls/control.py) | 0.320710 | 0.311055 |
+| [Persistence](controls/control.py) | 0.312830 | 0.296204 |

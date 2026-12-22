@@ -155,6 +155,25 @@ def check_corpus_readable(path: Path):
                          f"environment/evaluation/pde_io.py. Report it; do not use this release.")
 
 
+def verify_combined_manifest(path: Path, src: dict):
+    """Check the pinned release against the exact files used by the runner and both images."""
+    if sha256(path) != src["combined_manifest_sha256"]:
+        raise SystemExit("combined-v1/manifest.json does not match the pinned digest")
+    manifest = json.loads(path.read_text())
+    if manifest["schema"] != "frontierai4s-pde-combined/v1" or manifest["task"] != "pde-surrogate":
+        raise SystemExit("Unexpected combined release")
+    simulation = manifest["simulation_release"]
+    if any(simulation[key] != src[key] for key in ("repo_id", "manifest_sha256")):
+        raise SystemExit("Combined release references a different simulation payload")
+
+    # Use the checked-in copies offline, including the locks baked into the images.
+    for relative in ("split.json", "sources.lock.json", "training.lock.json", "experiments.lock.json",
+                     "experimental/requirements-experiment.txt"):
+        local = RELEASE_SOURCE.parent / relative
+        if manifest["files"].get(local.name) != sha256(local):
+            raise SystemExit(f"{relative} differs from the pinned combined release")
+
+
 def from_release(dest: Path, verify_only: bool, plan: bool, subtree: str = ""):
     """Fetch the pre-built public training release instead of the four upstream repositories.
 
@@ -168,6 +187,12 @@ def from_release(dest: Path, verify_only: bool, plan: bool, subtree: str = ""):
         raise SystemExit("download-source.json is not present: no release has been published yet")
     src = json.loads(RELEASE_SOURCE.read_text())
     from huggingface_hub import hf_hub_download
+
+    if "combined_manifest_sha256" in src:
+        combined = hf_hub_download(src["repo_id"], "combined-v1/manifest.json",
+                                   revision=src["revision"], repo_type="dataset")
+        verify_combined_manifest(Path(combined), src)
+        print(f"Verified combined-v1 at {src['revision']}")
 
     man_path = hf_hub_download(src["repo_id"], "release-manifest.json", revision=src["revision"],
                                repo_type="dataset")
@@ -193,7 +218,7 @@ def from_release(dest: Path, verify_only: bool, plan: bool, subtree: str = ""):
         return
 
     # Members are stored as "<subtree>/<source>/<path>", but every reader in this task expects the
-    # materialization layout, "<dest>/<source>/<path>" (make_cases.py, baseline/starter/data.py, the direct
+    # materialization layout, "<dest>/<source>/<path>" (make_cases.py, baseline/small_unet/data.py, the direct
     # path of this script). Strip the subtree, and where a train head and an eval tail share a
     # destination, merge them back into the whole upstream file so the result is indistinguishable
     # from a direct materialization. An agent host asks for --subtree train and gets the head alone.
@@ -234,6 +259,8 @@ def from_release(dest: Path, verify_only: bool, plan: bool, subtree: str = ""):
     receipt = {"release_id": manifest["release_id"], "repo_id": src["repo_id"], "revision": src["revision"],
                "manifest_sha256": src["manifest_sha256"], "subtree": subtree or "all",
                "files_verified": ok + fetched, "files_merged": merged, "files_conflicting": conflict}
+    if "combined_manifest_sha256" in src:
+        receipt["combined_manifest_sha256"] = src["combined_manifest_sha256"]
     (dest / "release-receipt.json").write_text(json.dumps(receipt, indent=1) + "\n")
     if conflict:
         raise SystemExit(f"{conflict} existing files do not match the release and were not overwritten")

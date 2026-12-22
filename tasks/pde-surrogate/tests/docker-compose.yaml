@@ -14,7 +14,11 @@ services:
   main:
     build:
       context: ..
-      dockerfile: tests/Dockerfile
+      dockerfile: ${PDE_VERIFIER_DOCKERFILE:-tests/Dockerfile}
+    environment:
+      PDE_EVALUATION_MODE: ${PDE_EVALUATION_MODE:-combined}
+      PDE_SURROGATE_SPLIT_MANIFEST: ${PDE_SURROGATE_SPLIT_MANIFEST:-/tests/split.json}
+      PDE_SURROGATE_INFERENCE_TIMEOUT_SECONDS: ${PDE_SURROGATE_INFERENCE_TIMEOUT_SECONDS:-14400}
     shm_size: "16gb"
     network_mode: none
     security_opt:
@@ -28,7 +32,7 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD-SHELL", "{ test -f /private/data/materialize-receipt.json || test -f /private/data/release-receipt.json; } && test -x /tests/test.sh && test -s /tests/evaluation/score_bounds.json && test -s /tests/split.json && find /private -maxdepth 0 -perm 700 | grep -q ."]
+      test: ["CMD-SHELL", "{ test -f /private/data/materialize-receipt.json || test -f /private/data/release-receipt.json; } && { test \"$$PDE_EVALUATION_MODE\" = simulation || test -s /private/data/experimental/test/manifest.json; } && test -x /tests/test.sh && test -s /tests/evaluation/score_bounds.json && test -s /tests/split.json && find /private -maxdepth 0 -perm 700 | grep -q ."]
       interval: 10s
       timeout: 30s
       retries: 3

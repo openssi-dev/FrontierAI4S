@@ -3,22 +3,26 @@ artifacts = ["/workspace/submission"]
 
 [task]
 name = "frontierai4s/pde-surrogate"
-version = "0.2.0"
+version = "0.3.0"
 description = "Develop one autoregressive surrogate for 2D time-dependent PDEs on regular grids that generalizes across equations and transfers to unseen physics."
 keywords = ["model-development", "pde", "scientific-ml", "neural-operator", "surrogate-modeling"]
 
 [metadata]
 data_status = "four public sources pinned to Hugging Face commits (MIT / CC-BY-4.0); the derived split is pinned in environment/data/download-source.json and the remaining files come from the pinned upstreams"
-research_starter = "channel-shared residual U-Net trained from scratch on the manifest's training pools; plumbing, not a baseline to beat"
+research_starter = "CNextU-Net trained from scratch on PDEArena Navier-Stokes with persistence on measured cases"
 initialization = "random; no pretrained assets supplied or permitted"
 contract = "pde-surrogate-rollout/v1"
-primary_metric = "reward (log-band map of the per-group mean VRMSE over the held-out rollouts; see environment/contract.md)"
+primary_metric = "combined reward = 0.8 * simulation_score + 0.2 * experimental_score"
 primary_metric_direction = "maximize"
-trivial_predictor_spatial_mean_reward = 0.3105
-trivial_predictor_persistence_reward = 0.2827
+experimental_group_weight = 0.2
+trivial_predictor_spatial_mean_reward = 0.311055
+trivial_predictor_persistence_reward = 0.296204
 external_target = "released PDE-Transformer checkpoints: corpus VRMSE 0.4242 (mc-s), 0.3832 (mc-b), 0.3415 (mc-l) on 850 cases; the three transfer datasets are zero-shot"
-from_scratch_reference = "The Well's 18.6M-parameter CNextU-net recipe trained on PDEArena (environment/baseline/cnext_unet), reward 0.3447"
-task_starter_reward = 0.3127
+from_scratch_reference = "CNextU-Net trained on PDEArena with three RTX A6000s for 200 epochs, selected at epoch 199 (environment/baseline/cnext_unet)"
+starter_combined_validation_reward = 0.364687
+starter_combined_test_reward = 0.348425
+historical_cnext_simulation_reward = 0.3447
+smoke_unet_combined_reward = 0.302760
 score_bounds = "raw reward from 0 to 1, with 1 for exact continuation; the verifier emits the raw reward as score and reward"
 
 [agent]

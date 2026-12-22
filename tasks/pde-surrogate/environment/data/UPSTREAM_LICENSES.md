@@ -13,3 +13,14 @@
 | PDEBench, Poseidon/PDEgym, MeshGraphNets, PROSE | excluded | CC-BY-4.0 / CC-BY-NC-4.0 / unstated / MIT | |
 
 Cite the source papers when publishing results on this task.
+
+## Experimental observations
+
+The task retrieves measurements from the following publishers. The code distributes checksums, acquisition assignments and observation adapters.
+
+| Source | Attribution and terms |
+| --- | --- |
+| Lipid bilayer FRAP | Cheng, Ullo and Case. CC0 1.0. [Zenodo](https://zenodo.org/records/7963395) |
+| MDCK barrier assays | Liu, Suh, Maini, Cohen and Baker. CC BY 4.0. [Zenodo](https://zenodo.org/records/10594283) |
+| Kolmogorov Flow PIV | Schatz laboratory. The public OSF project has no data-specific reuse license. [OSF](https://doi.org/10.17605/osf.io/tez6c) |
+| NTNU flume elevation | Heinrich, Svensson Seth, Ehrnstrom and Ellingsen. CC0 1.0. [DataverseNO](https://doi.org/10.18710/MRTNPI) |

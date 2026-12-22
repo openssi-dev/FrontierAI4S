@@ -30,23 +30,17 @@ case "$task" in
     inbox "huggingface_hub==0.36.2" "bash environment/data/materialize.sh $root/public $root/labels"
     data=$root/public; private=$root/labels ;;
   pde-surrogate)
-    # The portable runner needs both complete views in one invocation. Keep the
-    # existing release-only command for operators staging upstream files separately.
-    if [[ ${PDE_FULL_VIEWS:-0} == 1 ]]; then
-      inbox "huggingface_hub==0.36.2 h5py==3.16.0 numpy" '
-        set -eu
-        materializer=environment/data/materialize.py
-        split=environment/data/split.json
-        python "$materializer" "$1/agent" --from-release --subtree train
-        python "$materializer" "$1/agent" --pools "$split" --sources -
-        python "$materializer" "$1/verifier-upstream" --manifest "$split" --sources -
-      ' "$root"
-      data=$root/agent; private=$root/verifier-upstream
-    else
-      inbox "huggingface_hub==0.36.2 h5py==3.16.0 numpy" \
-        "python environment/data/materialize.py $root/agent --from-release --subtree train && python environment/data/materialize.py $root/verifier --from-release"
-      data=$root/agent; private=$root/verifier
-    fi ;;
+    # Only publish the environment after both evaluation roles have been staged.
+    inbox "huggingface_hub==0.36.2 -r environment/data/experimental/requirements-experiment.txt" '
+      set -eu
+      materializer=environment/data/materialize.py
+      split=environment/data/split.json
+      python "$materializer" "$1/agent" --from-release --subtree train
+      python "$materializer" "$1/agent" --pools "$split" --sources -
+      python "$materializer" "$1/verifier-upstream" --manifest "$split" --sources -
+      python environment/data/prepare_combined.py "$1"
+    ' "$root"
+    data=$root/agent; private=$root/verifier-upstream ;;
   target-based-drug-screening)
     # Run the pinned release recipe and stage just the allowed files in each view.
     inbox "-r environment/data/requirements.txt" '
