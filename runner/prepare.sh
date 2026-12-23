@@ -103,7 +103,7 @@ case "$task" in
       python3 environment/data/build_pretrain_subset.py "$root" --all --filter "$policy" \
         --uniref50 "$source_file" --release-note "$root/cache/uniref50.release_note" \
         --workdir "$root/work" --threads "$(nproc)"
-    ' "$root" "${UNIREF50_FILTER:-identity50}"
+    ' "$root" "${UNIREF50_FILTER:-exact}"
     data=$root; private=$root ;;
   protein-design)                         # prepared development views (RCSB snapshot of 2026-10-06, HF) + vendored evaluation view
     inbox "huggingface_hub[hf_xet]>=1.0" "hf download openssi-dev/frontierai4s-protein-design --repo-type dataset --local-dir $root/_dl --include 'development-*.tar' --include MANIFEST.json && for x in $root/_dl/development-*.tar; do tar xf \$x -C $root; done"

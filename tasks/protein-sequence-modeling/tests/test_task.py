@@ -133,6 +133,46 @@ class PretrainSourcePinTests(unittest.TestCase):
         self.assertEqual(report["exact"]["tasks"]["human_ppi"]["identity50"]["candidates"], 1)
         self.assertEqual(report["identity50"]["tasks"]["solubility"]["exact"]["eval_sequences"], 0)
 
+    def test_default_exact_audit_without_mmseqs(self):
+        builder = load_data_script("build_pretrain_subset")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            verifier = root / "public/verifier"
+            verifier.mkdir(parents=True)
+            files = {}
+            for task in builder.TASKS:
+                features = ({"sequence_a": "A" * 30, "sequence_b": "C" * 30}
+                            if task in builder.PAIR_TASKS else {"sequence": "A" * 30})
+                path = verifier / f"{task}.jsonl"
+                path.write_text(json.dumps({"example_id": f"{task}/0", "features": features}) + "\n")
+                files[path.name] = builder.sha256(path)
+            builder.write_json(verifier / "manifest.json", {"files": files})
+            source = root / "tiny.fa"
+            near = ("near", "A" * 29 + "C")
+            builder.write_fasta(source, [("a", "A" * 30), ("b", "C" * 30), near, ("short", "A")])
+            audit = root / "exact.json"
+            args = ["builder", tmp, "--all", "--uniref50", str(source), "--exact-audit", str(audit)]
+            with mock.patch.object(sys, "argv", args), mock.patch.object(
+                    builder, "PINNED_SIZE", source.stat().st_size), mock.patch.object(
+                    builder, "PINNED_SHA256", builder.sha256(source)), mock.patch.object(
+                    builder.subprocess, "run", side_effect=AssertionError("unexpected external search")):
+                builder.main()
+            corpus = root / "public/development/pretrain"
+            with (corpus / "uniref50_subset.fasta").open() as f:
+                self.assertEqual(list(builder.read_fasta(f)), [near])
+            metadata = json.loads((corpus / "manifest.json").read_text())
+            self.assertEqual(metadata["decontamination"]["policy"], "exact")
+            report = json.loads(audit.read_text())
+            self.assertNotIn("mmseqs_version", report)
+            policies = report["policies"]
+            self.assertEqual(set(policies), {"unfiltered", "exact"})
+            self.assertEqual(policies["exact"]["removed"], 2)
+            self.assertEqual(policies["exact"]["retained"], 1)
+            self.assertEqual(policies["unfiltered"]["tasks"]["human_ppi"]["exact"]["candidates"], 2)
+            for row in policies["exact"]["tasks"].values():
+                self.assertEqual(row["exact"]["candidates"], 0)
+                self.assertNotIn("identity50", row)
+
     def test_drifted_uniref50_fails_closed_unless_allowed(self):
         builder = load_data_script("build_pretrain_subset")
         with tempfile.TemporaryDirectory() as tmp:

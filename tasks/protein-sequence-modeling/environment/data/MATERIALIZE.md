@@ -12,7 +12,7 @@ The task pins UniRef50 release `2026_03`. Stage the pinned file at `$DATA_ROOT/c
 `uniref50.fasta.gz` from the [UniRef release archive](https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/release-2026_03/uniref/uniref2026_03.tar.gz).
 The corpus builder checks the file's size and SHA-256 before using it.
 
-Run these commands from the repository root with MMseqs2 on your path. Set `DATA_ROOT` to
+Run these commands from the repository root. The default needs no MMseqs2. Set `DATA_ROOT` to
 the absolute directory where you want to store the prepared data.
 
 ```bash
@@ -26,7 +26,10 @@ python3 tasks/protein-sequence-modeling/environment/data/build_pretrain_subset.p
 
 If you have the archived release note, pass it with `--release-note`.
 Choose `--filter unfiltered|exact|identity50` (runner variable `UNIREF50_FILTER`,
-default `identity50`). Add `--audit "$DATA_ROOT/audit.json"` to run both matchers
+default `exact`). Add `--exact-audit "$DATA_ROOT/exact.json"` to report
+unfiltered and remaining exact overlaps without a similarity search.
+Only `identity50` and the full `--audit` require MMseqs2 on PATH.
+Use `--audit "$DATA_ROOT/audit.json"` to run both matchers
 on one candidate set and report per-policy removal totals and remaining overlaps.
 Only the selected corpus is written. Keep scratch and the report outside public
 mounts. The search retains the existing 300-hit prefilter cap. Task counts

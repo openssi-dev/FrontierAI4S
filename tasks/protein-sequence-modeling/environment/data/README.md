@@ -88,9 +88,10 @@ replaces every eight weeks, so the builder pins **release 2026_03
 from anything else unless `--allow-drift` is passed. Once 2026_03 leaves the
 current slot it is only available inside
 `previous_releases/release-2026_03/uniref/uniref2026_03.tar.gz`. The builder uses all in-range sequences with `--all` or a seeded reservoir
-sample across the whole length-sorted input. The default `identity50` removes
-MMseqs2 matches with at least 50% identity and 80% coverage of both sequences.
-`exact` removes full sequence matches and `unfiltered` keeps all candidates.
+sample across the whole length-sorted input. The default `exact` removes full-length sequence
+matches. Related proteins can remain. Optional `identity50` removes MMseqs2
+hits with at least 50% identity and 80% coverage of both sequences.
+`unfiltered` keeps all candidates.
 The pretraining manifest records the chosen policy. The filter compares
 against evaluation variants and both chains of each pair.
 

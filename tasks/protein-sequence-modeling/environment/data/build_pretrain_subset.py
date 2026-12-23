@@ -18,14 +18,11 @@ wrong by hand:
    first N records yields a corpus whose median length is ~8,000 residues —
    nothing like the proteins PEER asks about. We reservoir-sample over the whole
    stream with a fixed seed instead.
-2. **PEER's held-out proteins are natural sequences that live in UniRef50.**
-   Without removal a pretrained model can memorize its own test set. We drop
-   every subset sequence within 50% identity of any PEER eval sequence, using
-   the same MMseqs2 procedure ESM-2 used to decontaminate its validation split.
+2. The default exact policy excludes full-length matches to held-out sequences
+   from all eleven tasks, counting each chain of a pair independently. Similar
+   sequences can remain. Use --exact-audit to report exact overlap by task.
 
-Use --filter unfiltered or --filter exact for policy comparisons.
-The default identity50 and --audit require `mmseqs` on PATH (conda: `conda install -c bioconda
-mmseqs2`). The script fails loudly rather than silently skipping the filter.
+Only --filter identity50 and the full three-policy --audit require MMseqs2.
 """
 import argparse
 from collections import defaultdict
@@ -247,15 +244,18 @@ def exact_hits(candidates, sequences):
     return hits
 
 
-def overlap_report(sequences, exact, strict):
+def overlap_report(sequences, exact, strict=None):
     """Count distinct candidate IDs and downstream sequences, including shared hits."""
     tasks = {task: set() for task in TASKS}
     for target, sequence in sequences.items():
         tasks[target.split("/")[0]].add(sequence)
     report = {}
-    for mode, removed in (("unfiltered", set()), ("exact", set(exact)), ("identity50", set(strict))):
+    matchers = {"exact": exact}
+    if strict is not None:
+        matchers["identity50"] = strict
+    for mode, removed in {"unfiltered": {}, **matchers}.items():
         per_task = {task: {"unique_eval_sequences": len(seqs)} for task, seqs in tasks.items()}
-        for criterion, matches in (("exact", exact), ("identity50", strict)):
+        for criterion, matches in matchers.items():
             candidates = defaultdict(set)
             matched = defaultdict(set)
             for identifier, targets in matches.items():
@@ -294,11 +294,14 @@ def main():
     parser.add_argument("--threads", type=int,
                         help="threads for the MMseqs2 search (default: mmseqs decides)")
     parser.add_argument("--filter", choices=("unfiltered", "exact", "identity50"),
-                        default="identity50", help="pretraining removal policy")
-    parser.add_argument("--audit", type=Path, help="private JSON comparison of all policies")
+                        default="exact", help="pretraining removal policy (default: exact)")
+    diagnostics = parser.add_mutually_exclusive_group()
+    diagnostics.add_argument("--audit", type=Path, help="private comparison of all three policies")
+    diagnostics.add_argument("--exact-audit", type=Path, help="compare unfiltered and exact only")
     args = parser.parse_args()
 
-    if args.audit and args.audit.resolve().is_relative_to(args.target / "public"):
+    audit = args.audit or args.exact_audit
+    if audit and audit.resolve().is_relative_to(args.target / "public"):
         parser.error("write overlap diagnostics outside public views")
     if args.workdir and args.workdir.resolve().is_relative_to(args.target / "public"):
         parser.error("scratch contains hidden sequences, choose a non-public directory")
@@ -347,23 +350,26 @@ def main():
                         "records_scanned": scanned, "records_in_range": in_range}
 
         exact, strict = {}, {}
-        if args.audit or args.filter == "exact":
+        if audit or args.filter == "exact":
             exact = exact_hits(candidates, eval_sequences)
         if args.audit or args.filter == "identity50":
             strict = contaminated_ids(candidates, eval_sequences, workdir, args.threads)
         removed = {"unfiltered": {}, "exact": exact, "identity50": strict}[args.filter]
-        if args.audit:
-            comparison = overlap_report(eval_sequences, exact, strict)
+        if audit:
+            comparison = overlap_report(eval_sequences, exact, strict if args.audit else None)
             total = count if args.all else min(args.size, in_range)
             for result in comparison.values():
                 result["retained"] = total - result["removed"]
-            args.audit.parent.mkdir(parents=True, exist_ok=True)
-            write_json(args.audit, {
+            audit.parent.mkdir(parents=True, exist_ok=True)
+            report = {
                 "source_sha256": pinned["sha256"], "sampling": sampling,
                 "verifier_sha256": sha256(args.target / "public/verifier/manifest.json"),
-                "mmseqs_version": subprocess.check_output(["mmseqs", "version"], text=True).strip(),
-                "mmseqs_args": MMSEQS_ARGS, "candidates": total, "policies": comparison,
-            })
+                "candidates": total, "policies": comparison,
+            }
+            if args.audit:
+                report["mmseqs_version"] = subprocess.check_output(["mmseqs", "version"], text=True).strip()
+                report["mmseqs_args"] = MMSEQS_ARGS
+            write_json(audit, report)
         print(f"  removed {len(removed):,} contaminated sequences", flush=True)
         lengths = filter_fasta(candidates, corpus, removed)
     finally:

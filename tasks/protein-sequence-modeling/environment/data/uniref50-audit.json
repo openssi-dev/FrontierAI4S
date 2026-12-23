@@ -1,158 +1,12 @@
 {
   "candidates": 39724282,
-  "mmseqs_args": [
-    "--min-seq-id",
-    "0.5",
-    "--alignment-mode",
-    "3",
-    "-c",
-    "0.8",
-    "--cov-mode",
-    "0",
-    "--max-seqs",
-    "300",
-    "-s",
-    "7"
-  ],
-  "mmseqs_version": "32b48e93affa7df07b0c4331cff06cac1741716e",
   "policies": {
     "exact": {
-      "removed": 2821,
-      "retained": 39721461,
+      "removed": 3961,
+      "retained": 39720321,
       "tasks": {
         "binary_localization": {
           "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 12498,
-            "eval_sequences": 1343
-          },
-          "unique_eval_sequences": 1746
-        },
-        "flip2": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 298,
-            "eval_sequences": 9900
-          },
-          "unique_eval_sequences": 240992
-        },
-        "fold": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 3470,
-            "eval_sequences": 433
-          },
-          "unique_eval_sequences": 718
-        },
-        "human_ppi": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 3238,
-            "eval_sequences": 214
-          },
-          "unique_eval_sequences": 227
-        },
-        "ppi_affinity": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 374,
-            "eval_sequences": 289
-          },
-          "unique_eval_sequences": 343
-        },
-        "proteingym_supervised": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 2359,
-            "eval_sequences": 28545
-          },
-          "unique_eval_sequences": 57123
-        },
-        "proteingym_zero_shot": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 529,
-            "eval_sequences": 22661
-          },
-          "unique_eval_sequences": 830545
-        },
-        "secondary_structure": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 8368,
-            "eval_sequences": 377
-          },
-          "unique_eval_sequences": 434
-        },
-        "solubility": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 8624,
-            "eval_sequences": 1568
-          },
-          "unique_eval_sequences": 1999
-        },
-        "subcellular_localization": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 19002,
-            "eval_sequences": 2063
-          },
-          "unique_eval_sequences": 2768
-        },
-        "yeast_ppi": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 2473,
-            "eval_sequences": 241
-          },
-          "unique_eval_sequences": 373
-        }
-      }
-    },
-    "identity50": {
-      "removed": 48563,
-      "retained": 39675719,
-      "tasks": {
-        "binary_localization": {
-          "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
             "candidates": 0,
             "eval_sequences": 0
           },
@@ -163,18 +17,10 @@
             "candidates": 0,
             "eval_sequences": 0
           },
-          "identity50": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
           "unique_eval_sequences": 240992
         },
         "fold": {
           "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
             "candidates": 0,
             "eval_sequences": 0
           },
@@ -185,18 +31,10 @@
             "candidates": 0,
             "eval_sequences": 0
           },
-          "identity50": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "unique_eval_sequences": 227
+          "unique_eval_sequences": 1780
         },
         "ppi_affinity": {
           "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
             "candidates": 0,
             "eval_sequences": 0
           },
@@ -207,18 +45,10 @@
             "candidates": 0,
             "eval_sequences": 0
           },
-          "identity50": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
           "unique_eval_sequences": 57123
         },
         "proteingym_zero_shot": {
           "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
             "candidates": 0,
             "eval_sequences": 0
           },
@@ -229,10 +59,6 @@
             "candidates": 0,
             "eval_sequences": 0
           },
-          "identity50": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
           "unique_eval_sequences": 434
         },
         "solubility": {
@@ -240,18 +66,10 @@
             "candidates": 0,
             "eval_sequences": 0
           },
-          "identity50": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
           "unique_eval_sequences": 1999
         },
         "subcellular_localization": {
           "exact": {
-            "candidates": 1,
-            "eval_sequences": 1
-          },
-          "identity50": {
             "candidates": 0,
             "eval_sequences": 0
           },
@@ -259,10 +77,6 @@
         },
         "yeast_ppi": {
           "exact": {
-            "candidates": 0,
-            "eval_sequences": 0
-          },
-          "identity50": {
             "candidates": 0,
             "eval_sequences": 0
           },
@@ -279,20 +93,12 @@
             "candidates": 1217,
             "eval_sequences": 1217
           },
-          "identity50": {
-            "candidates": 13732,
-            "eval_sequences": 1627
-          },
           "unique_eval_sequences": 1746
         },
         "flip2": {
           "exact": {
             "candidates": 0,
             "eval_sequences": 0
-          },
-          "identity50": {
-            "candidates": 298,
-            "eval_sequences": 9900
           },
           "unique_eval_sequences": 240992
         },
@@ -301,31 +107,19 @@
             "candidates": 25,
             "eval_sequences": 25
           },
-          "identity50": {
-            "candidates": 3501,
-            "eval_sequences": 442
-          },
           "unique_eval_sequences": 718
         },
         "human_ppi": {
           "exact": {
-            "candidates": 172,
-            "eval_sequences": 172
+            "candidates": 1348,
+            "eval_sequences": 1348
           },
-          "identity50": {
-            "candidates": 3416,
-            "eval_sequences": 216
-          },
-          "unique_eval_sequences": 227
+          "unique_eval_sequences": 1780
         },
         "ppi_affinity": {
           "exact": {
             "candidates": 1,
             "eval_sequences": 1
-          },
-          "identity50": {
-            "candidates": 376,
-            "eval_sequences": 290
           },
           "unique_eval_sequences": 343
         },
@@ -334,20 +128,12 @@
             "candidates": 3,
             "eval_sequences": 3
           },
-          "identity50": {
-            "candidates": 2365,
-            "eval_sequences": 28629
-          },
           "unique_eval_sequences": 57123
         },
         "proteingym_zero_shot": {
           "exact": {
             "candidates": 3,
             "eval_sequences": 3
-          },
-          "identity50": {
-            "candidates": 533,
-            "eval_sequences": 22990
           },
           "unique_eval_sequences": 830545
         },
@@ -356,20 +142,12 @@
             "candidates": 55,
             "eval_sequences": 55
           },
-          "identity50": {
-            "candidates": 8434,
-            "eval_sequences": 382
-          },
           "unique_eval_sequences": 434
         },
         "solubility": {
           "exact": {
             "candidates": 302,
             "eval_sequences": 302
-          },
-          "identity50": {
-            "candidates": 8943,
-            "eval_sequences": 1700
           },
           "unique_eval_sequences": 1999
         },
@@ -378,20 +156,12 @@
             "candidates": 1992,
             "eval_sequences": 1992
           },
-          "identity50": {
-            "candidates": 21000,
-            "eval_sequences": 2561
-          },
           "unique_eval_sequences": 2768
         },
         "yeast_ppi": {
           "exact": {
             "candidates": 298,
             "eval_sequences": 298
-          },
-          "identity50": {
-            "candidates": 2775,
-            "eval_sequences": 347
           },
           "unique_eval_sequences": 373
         }
@@ -406,5 +176,5 @@
     "records_scanned": 41243524
   },
   "source_sha256": "ddaae384703787f405e3ef8cad9723eb3ed2757617452cd0a71417c6b369288f",
-  "verifier_sha256": "7eab4effc520ae5a553280a90a7f80e0929b46673cda4f2bcdd80656667a9efa"
+  "verifier_sha256": "74193f815fcbca1be9bf5d1286dff339bb62228da5094a72597813ff7bbb4027"
 }

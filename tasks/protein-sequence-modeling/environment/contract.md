@@ -30,8 +30,8 @@ Three sources, all mounted read-only under `/workspace/data`:
 - `fit/<task>.jsonl` contains 637,877 labeled training examples.
 - `tune/<task>.jsonl` contains 283,526 examples for model selection.
 - `pretrain/uniref50_subset.fasta` contains unlabeled UniRef50. The manifest
-  records the filtering policy. The default excludes MMseqs2 hits with at least
-  50% identity and 80% coverage of each sequence.
+  records the filtering policy. By default, exclude exact full-length matches to
+  any evaluation sequence, including either chain in a pair. Homologs can remain.
 
 For zero-shot evaluation, every held-out target is excluded from labeled fitness
 training and tuning. Never use held-out labels, manually inferred targets or

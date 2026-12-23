@@ -66,7 +66,7 @@ mutation orders. See the data README for exact membership rules.
   - `fit/` holds labeled training rows;
   - `tune/` holds labeled rows for model selection;
   - `pretrain/uniref50_subset.fasta` is unlabeled UniRef50, filtered according to
-    the operator-selected policy (50% identity by default) (how it was built: `pretrain/manifest.json`);
+    the operator-selected policy (exact full-sequence removal by default) recorded in `pretrain/manifest.json`;
   - `stats.json` holds fit-split label statistics.
 
   All of these are read-only.

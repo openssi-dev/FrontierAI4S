@@ -6,7 +6,7 @@ The model takes one protein sequence or, for interaction tasks, a pair. It retur
 
 ## Data
 
-The revised suite uses ProteinGym, FLIP2, HIPPIE 3.0 HC-HRNI3 and seven retained PEER tasks. It provides 637,877 training and 283,526 tuning rows. The verifier holds out 1,179,756 examples. UniRef50 filtering defaults to 50% identity with 80% coverage in both directions. See [sources, licenses and split rules](environment/data/README.md).
+The revised suite uses ProteinGym, FLIP2, HIPPIE 3.0 HC-HRNI3 and seven retained PEER tasks. It provides 637,877 training and 283,526 tuning rows. The verifier holds out 1,179,756 examples. UniRef50 filtering removes exact full-sequence matches to held-out proteins by default. Related proteins can remain. See [sources, licenses and split rules](environment/data/README.md).
 
 The repository ships preparation code, and users obtain the data from the original sources. [runner/prepare.sh](../../runner/prepare.sh) converts the source archives and builds the pretraining corpus. See the [materialization guide](environment/data/MATERIALIZE.md) for the pinned UniRef50 release and manual setup.
 
