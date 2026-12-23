@@ -59,8 +59,8 @@ drop missing values. It reports nine scores on a 0–1 scale:
 - Protein/RNA/DNA monomers: mean lDDT, missing values zero.
 - Five protein/protein-or-nucleic-acid interface tracks: fraction with DockQ >= 0.23 and CAPRI
   acceptable geometry (ligand RMSD <= 10 Å or interface RMSD <= 4 Å). The upstream summary uses
-  DockQ alone; `python3 /workspace/evaluation/track_scores.py SCORING_TARGETS_DIR RAW_DIR` applies
-  the verifier's rules to the raw scorer CSVs.
+  DockQ alone; `python3 /workspace/evaluation/track_scores.py SCORING_TARGETS_DIR RAW_DIR SUITE_MANIFEST_JSON` applies
+  the verifier's rules to the raw scorer CSVs. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
 - Protein-ligand: fraction with RMSD < 2 Å and lDDT-PLI > 0.8.
 
 Use the five-modality mean defined in the contract for ranking. Keep coverage and

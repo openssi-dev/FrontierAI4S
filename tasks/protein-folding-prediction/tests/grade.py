@@ -427,7 +427,7 @@ def capri_acceptable_geometry(row):
             or (irmsd is not None and 0 <= irmsd <= CAPRI_IRMSD))
 
 
-def track_score(track, targets, raw, *, contributions=None):
+def track_score(track, targets, raw, *, groups=None, contributions=None):
     expected = {target_key(track, row) for row in targets}
     if len(expected) != len(targets) or not targets:
         raise ValueError(f"Empty or duplicate target rows: {track}")
@@ -439,6 +439,7 @@ def track_score(track, targets, raw, *, contributions=None):
             continue
         if key not in selected or ranking > number(selected[key]["ranking_score"]):
             selected[key] = row
+    by_group = {}
     total, finite_count = 0.0, 0
     for key in expected:
         row = selected.get(key, {})
@@ -454,11 +455,15 @@ def track_score(track, targets, raw, *, contributions=None):
             value = number(row.get("dockq_score", row.get("dockq")))
             valid = value is not None and 0 <= value <= 1
             points = int(valid and value >= DOCKQ_SUCCESS and capri_acceptable_geometry(row))
+        by_group.setdefault(groups[key[0]] if groups is not None else key, []).append(points)
         total += points
         if contributions is not None:
             contributions[key] = points
         finite_count += int(valid)
-    return {"score": total / len(targets), "targets": len(targets),
+    return {"score": mean(mean(values) for values in by_group.values()),
+            "groups": len(by_group), "targets": len(targets),
+            "effective_denominator": len(by_group) * min(map(len, by_group.values())),
+            "target_weighted_score": total / len(targets),
             "finite_targets": finite_count, "missing_or_invalid": len(targets) - finite_count}
 
 
@@ -487,7 +492,7 @@ def score_diagnostics(tracks, modalities):
         "zero_score_tracks": [name for name, row in tracks.items() if row["score"] == 0],
         "track_weights": weights,
         "max_score_change_per_target": {
-            name: weight / tracks[name]["targets"] for name, weight in weights.items()
+            name: weight / tracks[name].get("effective_denominator", tracks[name]["targets"]) for name, weight in weights.items()
         },
     }
 
@@ -673,24 +678,18 @@ def _score_accepted_predictions(
         "tracks": {},
     }
     groups = json.loads((suite / "suite_manifest.json").read_text()).get("near_duplicate_groups")
-    group_scores = {}
-    if groups is not None:
-        if set(groups) != set(requests) or not set(groups.values()) <= set(requests):
-            raise ValueError("Incomplete near-duplicate group map")
-        groups = {rid.lower(): label for rid, label in groups.items()}
+    if (not isinstance(groups, dict) or set(groups) != set(requests)
+            or any(label not in groups or groups[label] != label for label in groups.values())):
+        raise ValueError("Incomplete or noncanonical near-duplicate group map")
+    groups = {rid.lower(): label for rid, label in groups.items()}
     paired = {}
     for track, rows in targets.items():
         suffix = "dockqv2" if track in NA_TRACKS else "ost"
         raw = algorithm / "raw" / f"{track}_{suffix}.csv"
         points = {}
-        metrics = track_score(track, rows, read_csv(raw) if raw.is_file() else [], contributions=points)
+        metrics = track_score(track, rows, read_csv(raw) if raw.is_file() else [],
+                              groups=groups, contributions=points)
         metrics["assemblies"] = len({key[0] for key in points})
-        if groups is not None:
-            by_group = {}
-            for key, value in points.items():
-                by_group.setdefault(groups[key[0]], []).append(value)
-            metrics["groups"] = len(by_group)
-            group_scores[track] = mean(mean(values) for values in by_group.values())
         report["tracks"][track] = metrics
         if paired_scores is not None:
             paired[track] = [[*key, points[key]] for key in sorted(points)]
@@ -704,17 +703,14 @@ def _score_accepted_predictions(
     scores = {track: metrics["score"] for track, metrics in report["tracks"].items()}
     overall_score, modalities = aggregate_modalities(scores)
     report["diagnostics"] = score_diagnostics(report["tracks"], modalities)
-    if group_scores:
-        experimental, breakdown = aggregate_modalities(group_scores)
-        report["experimental_group_equal"] = {
-            "score": experimental, "modalities": breakdown, "tracks": group_scores,
-        }
+    targets_only = {name: row["target_weighted_score"] for name, row in report["tracks"].items()}
+    report["target_weighted_score"] = aggregate_modalities(targets_only)[0]
     report["modalities"] = modalities
     report["score"] = overall_score
     report["reward"] = overall_score
     report["reward_definition"] = (
-        "equal-weighted mean across the 5 FoldBench structural modalities (FOLD_GROUPS)"
-        if len(modalities) == len(FOLD_GROUPS) else "equal-weighted mean across present modalities"
+        "v2 equal means over targets within group, groups within track, "
+        "tracks within modality and present modalities"
     )
     write_json(output / "report.json", report)
     write_json(

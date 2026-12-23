@@ -20,6 +20,10 @@ import grade
 
 
 TASK = Path(__file__).resolve().parents[1]
+dev_spec = importlib.util.spec_from_file_location(
+    "foldbench_track_scores", TASK / "environment/evaluation/track_scores.py")
+dev = importlib.util.module_from_spec(dev_spec)
+dev_spec.loader.exec_module(dev)
 MATERIALIZE = TASK / "environment/data/materialize.sh"
 CIF = """data_synthetic
 loop_
@@ -84,6 +88,20 @@ class TaskTests(unittest.TestCase):
             "run": {"seeds": [7, 11], "num_samples": 2},
         }
 
+    def test_group_means_include_missing_targets_on_every_track(self):
+        groups = {"a": "a", "b": "a", "c": "c"}
+        rows = [dict(pdb_id=rid, chain_id="A", interface_chain_id_1="A",
+                     interface_chain_id_2="B") for rid in groups]
+        raw = [dict(row, ranking_score=1, lddt=1, rmsd=0, dockq=1, irmsd=0,
+                    **{"lddt-pli": 1}) for row in rows[:2]]
+        for track in grade.TRACKS:
+            with self.subTest(track=track):
+                result = grade.track_score(track, rows, raw, groups=groups)
+                self.assertEqual(result["score"], 0.5)
+                self.assertEqual(result["target_weighted_score"], 2 / 3)
+                self.assertEqual(result["effective_denominator"], 2)
+                self.assertEqual(dev.track_score(track, rows, raw, groups), 0.5)
+
     def suite(self):
         suite = self.root / "suite"
         (suite / "requests").mkdir(parents=True)
@@ -91,6 +109,7 @@ class TaskTests(unittest.TestCase):
         request_path.write_text(json.dumps(self.request))
         (suite / "suite_manifest.json").write_text(json.dumps({
             "contains_ground_truth_coordinates": False,
+            "near_duplicate_groups": {self.request["request_id"]: self.request["request_id"]},
             "requests": [{"request_id": self.request["request_id"], "path": "requests/item.json",
                           "sha256": hashlib.sha256(request_path.read_bytes()).hexdigest()}],
         }))
@@ -386,10 +405,6 @@ class TaskTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("foldbench_grade_capri", TASK / "tests/grade.py")
         grade = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(grade)
-        dev_spec = importlib.util.spec_from_file_location(
-            "foldbench_track_scores", TASK / "environment/evaluation/track_scores.py")
-        dev = importlib.util.module_from_spec(dev_spec)
-        dev_spec.loader.exec_module(dev)
         targets = [{"pdb_id": f"t{i}", "interface_chain_id_1": "A", "interface_chain_id_2": "B"} for i in range(4)]
         rows = [
             {"dockq_score": "0.36", "irmsd": "15.0", "lrmsd": "30.0"},  # collapsed: fnat alone passes DockQ

@@ -93,6 +93,33 @@ class SplitSuiteTests(unittest.TestCase):
                      ("0003-assembly1", "0101-assembly1")):
             self.assertEqual(pair[0] in val, pair[1] in val, pair)
 
+    def test_extension_preserves_validation_and_group_boundaries(self):
+        split(self.root, self.root)
+        val = self.root / "foldbench-val/suite/suite_manifest.json"
+        frozen = val.read_bytes()
+        extra = self.root / "foldbench/extension"
+        for directory in ("suite/requests", "suite/targets", "ground_truths"):
+            (extra / directory).mkdir(parents=True)
+        rid = "extra-assembly1"
+        path = "requests/" + rid + ".json"
+        (extra / "suite/suite_manifest.json").write_text(json.dumps({
+            "requests": [{"request_id": rid, "path": path, "tracks": ["monomer_protein"]}],
+            "experimental_monomers": {rid: "digest"}}))
+        (extra / "suite" / path).write_text(json.dumps({
+            "request_id": rid, "target": {"entities": [{"type": "rna", "sequence": "ACGUACGU"}]}}))
+        (extra / "suite/targets/monomer_protein.csv").write_text(f"pdb_id,chain_id\n{rid},A\n")
+        (extra / "ground_truths" / (rid + ".cif")).write_text("data_extension")
+        split(self.root, self.root)
+        self.assertEqual(val.read_bytes(), frozen)
+        test = self.root / "foldbench-test"
+        self.assertIn(rid, ids(test))
+        self.assertIn(rid, (test / "suite/targets/monomer_protein.csv").read_text())
+        self.assertEqual((test / "ground_truths" / (rid + ".cif")).read_text(), "data_extension")
+        original = next((self.root / "foldbench/suite/requests").glob("*.json"))
+        (extra / "suite" / path).write_bytes(original.read_bytes())
+        with self.assertRaises(subprocess.CalledProcessError):
+            split(self.root, self.root)
+
     def test_training_duplicates_removed_after_assignment(self):
         suite = self.root / "foldbench/suite"
         path = suite / "suite_manifest.json"

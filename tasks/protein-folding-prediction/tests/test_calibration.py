@@ -1,0 +1,38 @@
+"""Optional Gemmi checks for the offline physical audit."""
+import importlib.util
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+
+@unittest.skipUnless(importlib.util.find_spec("gemmi"), "install gemmi for organizer diagnostics")
+class CalibrationTests(unittest.TestCase):
+    def test_perturbations(self):
+        spec = importlib.util.spec_from_file_location(
+            "calibrate", Path(__file__).parents[1] / "environment/evaluation/calibrate.py")
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        atoms = [("N", 1, 0, 0), ("CA", 0, 0, 0), ("C", 0, 1, 0), ("CB", 0, 0, 1)]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "control.pdb"
+
+            def run(chain_b, offset, hand):
+                rows = []
+                for chain, dx in [("A", 0)] + ([("B", chain_b)] if chain_b is not None else []):
+                    for atom, x, y, z in atoms:
+                        x = dx + x * offset
+                        rows.append(f"ATOM  {len(rows)+1:5d} {atom:^4s} ALA {chain}   1    "
+                                    f"{x:8.3f}{y:8.3f}{z*hand:8.3f}  1.00 20.00          {atom[0]:>2}")
+                path.write_text("\n".join(rows) + "\nEND\n")
+                return audit.inspect(path)[0]
+
+            clean = run(5, 1.5, 1)
+            self.assertEqual(clean["bad_bonds"] + clean["wrong_hand"] + clean["contacts"], 0)
+            self.assertEqual(run(None, 1.5, 1)["atoms"], clean["atoms"] // 2)
+            self.assertEqual(run(5, 3, 1)["bad_bonds"], 2)
+            self.assertEqual(run(5, 1.5, -1)["wrong_hand"], 2)
+            self.assertGreater(run(0, 1.5, 1)["contacts"], 0)
+            native = {(1, "CA"): audit.gemmi.Position(0, 0, 0),
+                      (2, "CA"): audit.gemmi.Position(4, 0, 0)}
+            self.assertEqual(audit.chain_lddt(native, native), 1)
+            self.assertEqual(audit.chain_lddt(native, {}), 0)

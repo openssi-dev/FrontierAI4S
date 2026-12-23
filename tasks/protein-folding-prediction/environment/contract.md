@@ -139,6 +139,8 @@ interface RMSD ≤ 4 Å. Chains collapsed onto each other recover every native c
 DockQ alone; they do not pass this rule. A protein–ligand target succeeds when ligand RMSD < 2.0 Å
 and lDDT-PLI > 0.8.
 
+Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
+
 Both `score` and `reward` in `reward.json` equal the **5-modality equal-weighted mean** across
 FoldBench's five biomolecular interaction classes (`FOLD_GROUPS`), averaging tracks within each
 modality before taking the unweighted mean across modalities:

@@ -124,7 +124,7 @@ def assign(manifest: dict, groups: list[list[str]], fraction: float, seed: str, 
 
 
 def write_part(source: Path, dest: Path, manifest: dict, requests: dict, keep: set[str], name: str,
-               fraction: float, seed: str, source_sha: str, max_per_track: int, group_ids: dict) -> dict:
+               fraction: float, seed: str, source_sha: str, max_per_track: int, group_ids: dict, additions: dict) -> dict:
     if dest.exists():
         shutil.rmtree(dest)
     suite_out = dest / "suite"
@@ -133,12 +133,20 @@ def write_part(source: Path, dest: Path, manifest: dict, requests: dict, keep: s
     (dest / "ground_truths").mkdir()
     items = [item for item in manifest["requests"] if item["request_id"] in keep]
     for item in items:
-        shutil.copy2(source / "suite" / item["path"], suite_out / item["path"])
-        shutil.copy2(source / "ground_truths" / f"{item['request_id']}.cif", dest / "ground_truths")
+        origin = source / "extension" if item["request_id"] in additions else source
+        shutil.copy2(origin / "suite" / item["path"], suite_out / item["path"])
+        shutil.copy2(origin / "ground_truths" / f"{item['request_id']}.cif", dest / "ground_truths")
     targets_by_track = {}
     for table in sorted((source / "suite" / "targets").glob("*.csv")):
         with table.open(newline="") as stream:
             rows = list(csv.reader(stream))
+        extra = source / "extension/suite/targets" / table.name
+        if additions and extra.exists():
+            with extra.open(newline="") as stream:
+                reader = csv.reader(stream)
+                if next(reader) != rows[0]:
+                    raise ValueError("Mismatched target header")
+                rows.extend(reader)
         kept = [row for row in rows[1:] if row and row[0] in keep]
         with (suite_out / "targets" / table.name).open("w", newline="") as stream:
             csv.writer(stream, lineterminator="\n").writerows([rows[0]] + kept)
@@ -162,6 +170,8 @@ def write_part(source: Path, dest: Path, manifest: dict, requests: dict, keep: s
                split={"name": name, "validation_fraction": fraction, "max_per_track": max_per_track, "seed": seed,
                       "source_suite_manifest_sha256": source_sha,
                       "grouping": f"same PDB entry, or identical/similar polymer chains (k-mer Jaccard >= {SIMILARITY})"})
+    if keep.intersection(additions):
+        out["monomer_extension"] = additions
     (suite_out / "suite_manifest.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
     return {"assemblies": len(items), "assemblies_by_track": out["assemblies_by_track"],
             "targets_by_track": targets_by_track, "protein_features": len(feature_rows)}
@@ -185,13 +195,28 @@ def main() -> None:
     validation -= excluded
     test = set(requests) - validation - excluded
     groups = [remaining for group in groups if (remaining := sorted(set(group) - excluded))]
+    additions = {}
+    extension = source / "extension/suite"
+    if extension.exists():
+        extra, new = load_requests(extension)
+        additions = extra["experimental_monomers"]
+        if set(new) != set(additions) or requests.keys() & new.keys():
+            raise ValueError("Invalid extension membership")
+        manifest["requests"].extend(extra["requests"])
+        requests.update(new)
+        test.update(new)
+        for group in groups_of(manifest, requests):
+            if new.keys() & set(group):
+                if set(group) - new.keys():
+                    raise ValueError("Extension overlaps a frozen group")
+                groups.append(group)
     group_ids = {rid: group[0] for group in groups for rid in group}
     report = {"groups": len(groups), "largest_group": max(map(len, groups), default=0),
               "excluded_training_duplicates": sorted(excluded)}
     for name, keep in (("validation", validation), ("test", test)):
         dest = args.output_root / ("foldbench-val" if name == "validation" else "foldbench-test")
         report[name] = write_part(source, dest, manifest, requests, keep, name,
-                                  args.validation_fraction, args.seed, source_sha, args.max_per_track, group_ids)
+                                  args.validation_fraction, args.seed, source_sha, args.max_per_track, group_ids, additions)
     print(json.dumps(report, indent=2))
 
 

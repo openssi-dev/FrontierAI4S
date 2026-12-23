@@ -42,44 +42,39 @@ def compare(candidate, reference, draws=2000, seed=101):
             sums[i, j] += delta
             counts[i, j] += 1
 
-    deltas = dict(zip(tracks, sums.sum(axis=0) / counts.sum(axis=0)))
+    present = counts > 0
+    means = np.divide(sums, counts, out=np.zeros_like(sums), where=present)
+    deltas = dict(zip(tracks, means.sum(axis=0) / present.sum(axis=0)))
     overall, _ = aggregate_modalities(deltas)
     leave_one_out = {}
     for track in ("monomer_rna", "monomer_dna"):
-        values = differences[track]
-        if len(values) < 2:
-            leave_one_out[track] = None
-            continue
-        total = sum(values)
-        scores = [aggregate_modalities({**deltas, track: (total - x) / (len(values) - 1)})[0]
-                  for x in values]
-        leave_one_out[track] = {"min": min(scores), "max": max(scores),
-                                "rank_reversals": sum(bool(x * overall < 0) for x in scores)}
+        j = tracks.index(track)
+        scores = []
+        for row, delta in zip(candidate["tracks"][track], differences[track]):
+            i = index[groups[row[0]]]
+            n = counts[i, j]
+            remaining = present[:, j].sum() - int(n == 1)
+            if remaining:
+                total = means[:, j].sum() - means[i, j]
+                if n > 1:
+                    total += (sums[i, j] - delta) / (n - 1)
+                scores.append(aggregate_modalities({**deltas, track: total / remaining})[0])
+        leave_one_out[track] = ({"min": min(scores), "max": max(scores),
+                                 "rank_reversals": sum(bool(x * overall < 0) for x in scores)}
+                                if scores else None)
 
-    # Draw whole groups once per replicate, preserving dependence across tracks.
-    present = counts > 0
-    means = np.divide(sums, counts, out=np.zeros_like(sums), where=present)
-    group_deltas = dict(zip(tracks, means.sum(axis=0) / present.sum(axis=0)))
-    group_samples = []
+    # Reuse each group draw across tracks.
     rng = np.random.default_rng(seed)
     samples = []
     for _ in range(draws):
         selected = rng.integers(len(labels), size=len(labels))
-        n = counts[selected].sum(axis=0)
+        n = present[selected].sum(axis=0)
         if np.all(n):
-            sample = sums[selected].sum(axis=0) / n
+            sample = means[selected].sum(axis=0) / n
             samples.append(aggregate_modalities(dict(zip(tracks, sample)))[0])
-            equal = means[selected].sum(axis=0) / present[selected].sum(axis=0)
-            group_samples.append(aggregate_modalities(dict(zip(tracks, equal)))[0])
     return {
         "bootstrap_unit": unit,
         "units_by_track": dict(zip(tracks, present.sum(axis=0).tolist())),
-        "experimental_group_equal": {
-            "track_deltas": group_deltas,
-            "score_delta": aggregate_modalities(group_deltas)[0],
-            "score_delta_95pct": (np.percentile(group_samples, [2.5, 97.5]).tolist()
-                                  if group_samples else None),
-        } if unit == "near_duplicate_group" else None,
         "score_delta": overall,
         "track_deltas": deltas,
         "tracks_improved": sum(bool(x > 0) for x in deltas.values()),

@@ -6,7 +6,7 @@ The model receives molecular assembly descriptions and fixed protein sequence fe
 
 ## Data
 
-FoldingTrain-100K contains 100,000 training records covering 90,000 unique structures in OpenFold3 format, with precomputed ESMC-6B protein features. The agent gets this pool and a FoldBench development split with 74 assemblies and their native structures for evaluation and model selection. The verifier uses a separate test split of 1,446 assemblies, with native structures available only to its scoring container. See the [data guide](environment/data/README.md).
+FoldingTrain-100K contains 100,000 training records covering 90,000 unique structures in OpenFold3 format, with precomputed ESMC-6B protein features. The agent gets this pool and a FoldBench development split with 74 assemblies and their native structures for evaluation and model selection. The verifier uses a separate test split of 1,483 assemblies, with native structures available only to its scoring container. See the [data guide](environment/data/README.md).
 
 The prepared release is hosted on [Hugging Face](https://huggingface.co/datasets/openssi-dev/frontierai4s-protein-folding-prediction). The runner's materializer uses a pinned revision and verifies file checksums before use. The restored data occupy 73.1 GB. Preparation and storage requirements are in the [materialization guide](environment/data/MATERIALIZE.md) and [runner script](../../runner/prepare.sh).
 
@@ -18,7 +18,7 @@ The prepared release is hosted on [Hugging Face](https://huggingface.co/datasets
 
 ## Evaluation
 
-FoldBench measures local structural accuracy for monomers and the fraction of successful predictions for interfaces. The verifier averages track scores within each of five groups, then gives each group equal weight. The groups are protein monomers, nucleic-acid monomers, protein interfaces, protein–nucleic acid complexes and protein–ligand complexes. Higher scores are better.
+FoldBench measures local structural accuracy for monomers and the fraction of successful predictions for interfaces. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership. The verifier averages track scores within each of five groups, then gives each group equal weight. The groups are protein monomers, nucleic-acid monomers, protein interfaces, protein–nucleic acid complexes and protein–ligand complexes. Higher scores are better.
 
 The verifier runs the submitted inference package on the held-out requests without access to native structures. A separate container checks the prediction files and scores them with the pinned FoldBench tools. Missing or invalid predictions count as zero.
 
@@ -32,7 +32,9 @@ of two DNA targets and have not been recalibrated.
 | Designated one-epoch 49M starter (estimate from reported rates) | 0.027 |
 | Frontier reference (AlphaFold 3, NovaAtom-Lite and AnewFold specialists) | 0.765 |
 
-The leaderboard maps the trivial control to 0, the frontier reference to 0.5 and the best possible metric value to 1.
+The historical leaderboard maps the trivial control to 0, the frontier reference to 0.5 and the best possible metric value to 1.
+
+Version 0.5 reports raw reward only. Recalculate each anchor from a complete replay on this release before normalizing. The historical means cannot recover group scores. See the [replay and calibration report](tests/CALIBRATION.md).
 
 ## Running
 

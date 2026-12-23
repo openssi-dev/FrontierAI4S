@@ -15,7 +15,7 @@ structure module, confidence head and modality-specific component in the candida
 
 Each track is scored by the pinned official FoldBench scorer. Monomers are scored by lDDT and
 interfaces by DockQ or ligand success rates, each in [0, 1]. An interface succeeds with DockQ ≥ 0.23
-and CAPRI acceptable geometry (ligand RMSD ≤ 10 Å or interface RMSD ≤ 4 Å). Both `score` and
+and CAPRI acceptable geometry (ligand RMSD ≤ 10 Å or interface RMSD ≤ 4 Å). Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership. Both `score` and
 `reward` in `reward.json` equal the **5-modality equal-weighted mean** (`FOLD_GROUPS`):
 
 1. **Protein monomers**: `monomer_protein`

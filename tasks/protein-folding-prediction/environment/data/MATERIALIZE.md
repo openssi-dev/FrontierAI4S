@@ -2,7 +2,7 @@
 
 This file is not copied into the agent's workspace. Set `TASK_DATA_DIR` and `TASK_PRIVATE_DIR` to
 the materialized release. The development compose mounts `manifests/`, `objects/`, `features/`,
-`foldbench/` and `models/` under `/workspace/data`, and the verifier compose mounts `foldbench/` at
+`foldbench-val/` and `models/` under `/workspace/data`, and the verifier compose mounts `foldbench-test/` at
 `/benchmark`.
 
 ## Operator preparation (before launching the agent)
@@ -14,13 +14,13 @@ GitHub task's `materialize.sh DESTINATION` on the host before mounting the
 prepared subdirectories. The agent itself does not download data.
 
 `download-source.json` pins the immutable Hub commit and the SHA-256 of
-`release-manifest.json`. The latter pins all 75 tar shards and the per-file
-inventory. The script checks every archive and all 185,995 restored files,
+`release-manifest.json`. The latter pins all 76 tar shards and the per-file
+inventory. The script checks every archive and all 186,073 restored files,
 then calls `validate_release.py` for the canonical manifests, feature coverage
 and reference-weight checks. Unpacking is byte-preserving; paths above and
 all existing training/evaluation interfaces stay unchanged.
 
-Restored data total 73,068,582,840 bytes (73.1 GB decimal). Allow at least
+Restored data total 73,093,955,247 bytes (73.1 GB decimal). Allow at least
 76 GB free, plus any additional HF cache requirements. Downloaded shards are
 removed after successful extraction by default; `--keep-archives` retains
 another 73.3 GB. A rerun resumes missing files and verifies existing files;
@@ -32,32 +32,40 @@ Publication includes neither ESMC-6B weights nor unquantized feature masters,
 MSA payloads, credentials or experiment artifacts. The model weights under
 `models/` remain ESMFold2-Fast **reference-only** data under the rules above.
 
-## Removing training duplicates
+## Release selection
 
-After the original split assignment, omit DNA monomers 8G2N and 8TWH from the
-derived suites. Their sequences match training entries 6XT7 and 6PNK. This keeps
-the original validation assignments and leaves the pinned archive unchanged.
-For an existing installation, regenerate both derived folders before extending
-the test suite. The command replaces those folders, so use a fresh output root
-if you have custom splits.
+The default materializer uses [v2](https://huggingface.co/datasets/openssi-dev/frontierai4s-protein-folding-prediction/tree/571268f156966da975ad0453731966beb3c90225).
+It freezes the original validation assignment, removes DNA monomers 8G2N and
+8TWH (training matches to 6XT7 and 6PNK), and includes the 37 additions
+from `foldbench/extension` only in test. Use a fresh directory for each release.
+
+To reproduce the original split and target weighting with the original HF
+revision `841d8d062d7ed71c68e69a8af342a0deb56c881a`, run from the repository root
+and use the resulting checkout for both preparation and scoring.
 
 ```sh
-python3 split_suite.py "$DATA_ROOT/foldbench" "$DATA_ROOT"
+git worktree add --detach ../folding-v1 b5e771db3b6a0497a6bc3bc1afb41e38e4ce4500
+cd ../folding-v1
+runner/prepare.sh protein-folding-prediction "$V1_DATA_ROOT"
 ```
 
-See the [DNA review and reference replay](MONOMER_RESULTS.md) for remaining
-similarity flags and sensitivity to exclusion.
+See the [DNA review and reference replay](MONOMER_RESULTS.md) for the
+three similarity flags and sensitivity to exclusion.
 
-## Optional nucleic acid monomer experiment
+## Rebuilding the addition
 
-Use Python 3.10+ with Biopython 1.85. From this directory, choose a fresh output for
-each build. `DATA_ROOT` contains the existing `foldbench-val` and `foldbench-test` folders.
-The builder copies the test data and checks overlap against both splits. Keep the
-original validation split. The new structures belong only to the experimental test set.
+With Python 3.10+ and Biopython 1.85, use the following commands here.
+Set `V1_MANIFEST` and `V1_INVENTORY` to the v1 release manifest and payload
+inventory. The second command writes the extra shard and both v2 indexes.
+To reproduce the panel analysis, first use the current splitter on the
+original v1 source into a fresh root without an extension.
 
 ```sh
-python3 extend_monomers.py --base "$DATA_ROOT" experiment-representatives
-python3 extend_monomers.py --base "$DATA_ROOT" --all-candidates experiment-expanded
+python3 extend_monomers.py --all-candidates extension
+python3 package_extension.py "$V1_MANIFEST" "$V1_INVENTORY" extension release
+python3 split_suite.py "$V1_DATA_ROOT/foldbench" clean
+python3 extend_monomers.py --base clean experiment-representatives
+python3 extend_monomers.py --base clean --all-candidates experiment-expanded
 ```
 
 Omit `--base` for a standalone two-track smoke test on the additions alone. Its
@@ -75,8 +83,7 @@ bytes. A changed archive requires review before updating the pin.
 | Expanded | 33 / 4 | 45 / 14 | 33 / 6 | 48 / 16 |
 
 The expanded panel includes the representatives. Do not concatenate the two.
-The public candidate list is for research and baseline replay. Keep results
-separate from the official leaderboard.
+Only the expanded panel in the pinned suite feeds v2 reward.
 
 ### Candidate provenance and limits
 
@@ -97,7 +104,6 @@ overlapping any original assembly using `split_suite.py`. The representative
 flag selects the best resolution in each remaining group, breaking ties by ID.
 
 This proxy retained 14 of 15 original RNA sequences and 8 of 14 DNA sequences
-in a historical backtest. A search miss cannot certify low homology. Before
-promotion, review exact tokenization, modified residues and the remaining
-training similarities, then recalibrate leaderboard references. Neither panel changes the
-pinned release or default materialization.
+in a historical backtest. A search miss cannot certify low homology. The
+train-overlap review is in MONOMER_RESULTS.md. Recalibration of historical
+leaderboard references requires complete prediction archives.

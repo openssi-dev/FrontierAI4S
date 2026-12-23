@@ -24,13 +24,13 @@ No training DNA chain contained any of the three complete queries in either
 orientation. The earlier MMseqs2 screen missed these short matches. 9PLC merits
 particular caution because the shared stretch covers most of this short query.
 9XV9 and 9XVA share a group and contain an entire shorter training sequence.
-Keep all three flagged in the experimental panel and report sensitivity below.
+Keep all three flagged in the expanded panel and report sensitivity below.
 The exact-match exclusion does not certify family independence. In particular,
 the original 8D78 and 8D79 sequences occur inside longer training chains.
 
 ## Protocol
 
-Build the [clean base and expanded panel](MATERIALIZE.md#removing-training-duplicates).
+Build the [clean base and expanded panel](MATERIALIZE.md#rebuilding-the-addition).
 Evaluate only RNA and DNA monomers, excluding all validation targets. Run the
 frozen ESMFold2-Fast b28d8ace checkpoint with the pinned Biohub input adapter,
 seed 101, three loops, 50 sampling steps, one sample, no MSA. The panel has
@@ -42,7 +42,7 @@ Use the [pinned FoldBench structure comparison](https://github.com/BEAM-Labs/Fol
 with OpenStructure 2.8.0 and stereochemistry checks enabled. Reuse predictions for
 the 22 shared targets. Group weighting averages target scores within each group,
 then averages groups within each track. RNA and DNA each contribute half the
-nucleic acid mean. Group weighting remains a diagnostic.
+nucleic acid mean. Version 0.5 uses group weighting for reward.
 
 ## Results
 

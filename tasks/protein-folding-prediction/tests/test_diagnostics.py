@@ -76,9 +76,8 @@ class DiagnosticTests(unittest.TestCase):
         result = compare(left, right, draws=100)
         self.assertEqual(result["bootstrap_unit"], "near_duplicate_group")
         self.assertEqual(result["units_by_track"]["monomer_dna"], 2)
-        self.assertAlmostEqual(result["score_delta"], 2 / 3)
-        self.assertEqual(result["experimental_group_equal"]["score_delta"], 0.5)
-        self.assertEqual(result["experimental_group_equal"]["score_delta_95pct"], [0, 1])
+        self.assertEqual(result["score_delta"], 0.5)
+        self.assertEqual(result["score_delta_95pct"], [0, 1])
         right["near_duplicate_groups"]["b"] = "b"
         with self.assertRaisesRegex(ValueError, "Different near-duplicate"):
             compare(left, right)
@@ -86,7 +85,7 @@ class DiagnosticTests(unittest.TestCase):
     def test_private_export_includes_unscored_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "suite_manifest.json").write_text("{}")
+            (root / "suite_manifest.json").write_text(json.dumps({"near_duplicate_groups": {"x": "x"}}))
             targets = {"monomer_dna": [{"pdb_id": "x", "chain_id": c} for c in "AB"]}
             private = root / "private.json"
             report = grade._score_accepted_predictions(

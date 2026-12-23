@@ -166,6 +166,7 @@ def build_nine_track_benchmark(root: Path):
 
     (suite / "suite_manifest.json").write_text(json.dumps({
         "contains_ground_truth_coordinates": False,
+        "near_duplicate_groups": {r["request_id"]: r["request_id"] for r in manifest_requests},
         "requests": manifest_requests,
     }), encoding="utf-8")
     feature_manifest = infer_mount / "features.esmc6b_final_int8.jsonl"

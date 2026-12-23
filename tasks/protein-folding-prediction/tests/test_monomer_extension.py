@@ -84,7 +84,7 @@ class ExtensionTests(unittest.TestCase):
                 suite, dest, targets, requests, [], [], dest / "results",
                 label_isolated_sandbox=True, paired_scores=private)
             self.assertEqual(report["tracks"]["monomer_rna"]["groups"], 1)
-            self.assertEqual(report["experimental_group_equal"]["score"], 0)
+            self.assertEqual(report["score"], 0)
             self.assertEqual(len(json.loads(private.read_text())["near_duplicate_groups"]), 2)
             rows[0]["cif_sha256"] = "invalid"
             with self.assertRaisesRegex(ValueError, "assembly changed"):

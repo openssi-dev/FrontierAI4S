@@ -93,7 +93,7 @@ sees. `/workspace/data/foldbench/suite` holds the validation part: 74 coordinate
 requests and 108 target rows, a few examples of every track (ten for most tracks, two or three for
 the DNA and RNA monomers).
 `/workspace/data/foldbench/ground_truths` contains their native mmCIFs. They are for development
-analysis, evaluation and model selection, not training. The test part (1,446 assemblies, 1,713
+analysis, evaluation and model selection, not training. The test part (1,483 assemblies, 1,750
 target rows) is what the verifier scores; it is not in this workspace.
 
 The split keeps related assemblies on one side: assemblies from the same PDB entry, or with an
@@ -112,22 +112,20 @@ never needs the ESMC checkpoint.
 
 ### Split sensitivity
 
-Counts from the pinned suite using the defaults in `split_suite.py`. Each pair gives
-target rows / distinct assemblies. Assemblies can appear in multiple tracks. The last
-column divides the track's reward weight by its test row count, assuming one row
-changes from 0 to 1 and all others stay fixed.
+Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
 
-| Track | Validation | Test | Weight | Max test score change |
-| --- | ---: | ---: | ---: | ---: |
-| monomer_protein | 10 / 10 | 324 / 324 | 1/5 | 0.000617 |
-| monomer_rna | 3 / 3 | 12 / 12 | 1/10 | 0.008333 |
-| monomer_dna | 2 / 2 | 10 / 10 | 1/10 | 0.010000 |
-| interface_protein_protein | 18 / 10 | 261 / 229 | 1/15 | 0.000255 |
-| interface_antibody_antigen | 17 / 10 | 155 / 103 | 1/15 | 0.000430 |
-| interface_protein_peptide | 10 / 10 | 41 / 41 | 1/15 | 0.001626 |
-| interface_protein_rna | 19 / 10 | 51 / 39 | 1/10 | 0.001961 |
-| interface_protein_dna | 19 / 10 | 311 / 180 | 1/10 | 0.000322 |
-| interface_protein_ligand | 10 / 10 | 548 / 544 | 1/5 | 0.000365 |
+The maximum change is the track weight divided by the number of groups
+and the size of the smallest group in the track. A single DNA group now
+carries 1/60 of the total reward. Interpret changes cautiously with six groups.
 
-After removing two DNA monomers with full-length training matches, one test DNA row
-has about 39 times the leverage of a protein–protein interface row. For RNA the ratio is 33. Treat small validation differences with particular caution.
+| Track | Validation rows | Test rows | Test groups | Weight | Max change per row |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| interface_antibody_antigen | 17 | 155 | 68 | 1/15 | 0.000980 |
+| interface_protein_dna | 19 | 311 | 80 | 1/10 | 0.001250 |
+| interface_protein_ligand | 10 | 548 | 282 | 1/5 | 0.000709 |
+| interface_protein_peptide | 10 | 41 | 19 | 1/15 | 0.003509 |
+| interface_protein_protein | 18 | 261 | 216 | 1/15 | 0.000309 |
+| interface_protein_rna | 19 | 51 | 21 | 1/10 | 0.004762 |
+| monomer_dna | 2 | 14 | 6 | 1/10 | 0.016667 |
+| monomer_protein | 10 | 324 | 323 | 1/5 | 0.000619 |
+| monomer_rna | 3 | 45 | 33 | 1/10 | 0.003030 |
