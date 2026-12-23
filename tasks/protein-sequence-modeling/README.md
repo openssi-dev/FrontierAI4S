@@ -14,7 +14,7 @@ The [UniRef50 audit](environment/data/UNIREF_AUDIT.md) compares exact and simila
 
 ## Workspace
 
-- The [starting recipe](environment/baseline/starter/README.md) reproduces the ESM-2 8M architecture from random initialization. It pretrains on UniRef50, fine-tunes jointly on all eleven tasks, and selects a checkpoint on `tune`. The recipe budgets 11 hours of training on one GPU.
+- The [starter](environment/baseline/starter/README.md) selected for the revised baseline is ESM-2 35M from random initialization with one seed (0). The measured baseline is pending. The CLI still defaults to 8M. Earlier timing checks and historical scores do not establish this baseline.
 - The [reference models](environment/references/README.md) include ESM-2 configurations and measured runs. The workspace also includes the [fixed-statistic control](environment/baseline/trivial/README.md) and the [development scorer](environment/evaluation/README.md).
 - The [submission contract](environment/contract.md) specifies what to put in `/workspace/submission` and how to format predictions. The reference papers are linked below.
 

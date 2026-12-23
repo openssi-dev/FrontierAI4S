@@ -1,4 +1,6 @@
-# Baseline: starter (ESM-2, pretrained and fine-tuned from scratch)
+# Starter baseline
+
+The revised baseline design specifies ESM-2 35M from scratch with a single seed (0). Its score remains pending. The executable default and examples below still describe the 8M starter. The [historical results](RESULTS.md) apply only to the old suite.
 
 The revised starter uses three scalar fitness heads on the shared encoder. `train.py` pretrains an ESM-2 encoder on the
 UniRef50 corpus, fine-tunes it jointly across all eleven tasks, selects a

@@ -6,7 +6,7 @@ are shipped.
 
 | baseline | what it is | reward |
 | --- | --- | ---: |
-| [`starter/`](starter/) | ESM-2 `esm2_t6_8M` from scratch: masked-language pretraining on the UniRef50 subset, joint fine-tuning on all eleven tasks, `tune` selection; 11 h on one H100 | pending |
+| [`starter/`](starter/) | ESM-2 35M selected for the revised baseline, one seed (0). The current CLI default is 8M. | pending |
 | [`trivial/`](trivial/) | per-task constants, no training | 0.000201 |
 
 `/workspace/references/measured_runs.md` records further measured configurations (a 37M generic

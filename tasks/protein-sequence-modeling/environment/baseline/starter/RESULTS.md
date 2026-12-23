@@ -2,7 +2,7 @@
 
 # Starter: reproduced results
 
-The recorded command in `README.md` (`esm2_t6_8M`, 8 h masked-language pretraining, then 3 h joint
+The historical recipe (`esm2_t6_8M`, 8 h masked-language pretraining, then 3 h joint
 fine-tuning, best `tune` checkpoint) was run twice, seeds 0 and 1. Each run used one H100 and took
 11 h. Each package was replayed by the task's independent verifier on the held-out PEER test
 splits (primary reward: the equal-weight mean of the eleven task rewards).
