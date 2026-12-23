@@ -35,7 +35,7 @@ export EVAL_ROOT=/path/to/frontierai4s-runs DOCKER=docker
 runner/prepare.sh protein-sequence-modeling /data/protein-sequence-modeling
 ```
 
-This task pins release 2026_03, which UniProt has moved to its archive. Follow the [manual preparation instructions](environment/data/MATERIALIZE.md#materialization) for that release.
+This task pins UniRef50 release 2026_04. Follow the [manual preparation instructions](environment/data/MATERIALIZE.md#materialization) for that release.
 
 Once preparation is complete, run an agent.
 

@@ -91,7 +91,7 @@ case "$task" in
       policy=$2
       source_file="$root/cache/uniref50.fasta.gz"
       test -s "$source_file" || {
-        echo "Stage UniRef50 2026_03 at $source_file (see environment/data/MATERIALIZE.md)" >&2
+        echo "Stage UniRef50 2026_04 at $source_file (see environment/data/MATERIALIZE.md)" >&2
         exit 1
       }
       bash environment/data/materialize.sh "$root"

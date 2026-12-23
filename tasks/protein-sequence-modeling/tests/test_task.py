@@ -173,6 +173,23 @@ class PretrainSourcePinTests(unittest.TestCase):
                 self.assertEqual(row["exact"]["candidates"], 0)
                 self.assertNotIn("identity50", row)
 
+    def test_uniref_pin_matches_audit_and_rejects_same_size_drift(self):
+        builder = load_data_script("build_pretrain_subset")
+        audit = json.loads((DATA_SCRIPTS / "uniref50-audit.json").read_text())
+        self.assertEqual(builder.PINNED_RELEASE, "2026_04")
+        self.assertEqual(builder.PINNED_SIZE, 9_182_717_121)
+        self.assertEqual(builder.PINNED_SHA256, audit["source_sha256"])
+        self.assertIn(f"release-{builder.PINNED_RELEASE}/", builder.PREVIOUS_RELEASES)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "sample.fa"
+            source.write_bytes(b">a\nAAA\n")
+            with mock.patch.object(builder, "PINNED_SIZE", source.stat().st_size), \
+                    mock.patch.object(builder, "PINNED_SHA256", builder.sha256(source)):
+                self.assertTrue(builder.verify_pinned_source(source)["matches_pin"])
+                source.write_bytes(b">a\nAAT\n")
+                with self.assertRaisesRegex(SystemExit, "sha256"):
+                    builder.verify_pinned_source(source)
+
     def test_drifted_uniref50_fails_closed_unless_allowed(self):
         builder = load_data_script("build_pretrain_subset")
         with tempfile.TemporaryDirectory() as tmp:

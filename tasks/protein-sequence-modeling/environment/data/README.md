@@ -81,13 +81,13 @@ task also ships **unlabeled UniRef50**, built by the task's
 `build_pretrain_subset.py`. Source:
 `https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref50/uniref50.fasta.gz`
 (CC BY 4.0). That URL always serves the *current* UniRef release, which UniProt
-replaces every eight weeks, so the builder pins **release 2026_03
-(02-Sep-2026): 8,780,552,383 bytes, SHA-256
-`95bdf597d2f892295b5aa2925f5da593e1f2e1fcd7a0a4f5e66b9f1c2e83290d`,
-38,840,027 clusters, 37,384,515 within 30–1024 residues** and refuses to build
-from anything else unless `--allow-drift` is passed. Once 2026_03 leaves the
+replaces every eight weeks, so the builder pins **release 2026_04
+(04-Nov-2026): 9,182,717,121 bytes, SHA-256
+`ddaae384703787f405e3ef8cad9723eb3ed2757617452cd0a71417c6b369288f`,
+41,243,524 clusters, 39,724,282 within 30–1024 residues** and refuses to build
+from anything else unless `--allow-drift` is passed. Once 2026_04 leaves the
 current slot it is only available inside
-`previous_releases/release-2026_03/uniref/uniref2026_03.tar.gz`. The builder uses all in-range sequences with `--all` or a seeded reservoir
+`previous_releases/release-2026_04/uniref/uniref2026_04.tar.gz`. The builder uses all in-range sequences with `--all` or a seeded reservoir
 sample across the whole length-sorted input. The default `exact` removes full-length sequence
 matches. Related proteins can remain. Optional `identity50` removes MMseqs2
 hits with at least 50% identity and 80% coverage of both sequences.

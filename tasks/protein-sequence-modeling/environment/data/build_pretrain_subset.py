@@ -47,9 +47,9 @@ SEED = 20260902
 # every eight weeks), so the file is pinned here by release, size and SHA-256
 # and the build fails closed on drift. Older releases are only available as the
 # combined uniref<release>.tar.gz under previous_releases/; see --allow-drift.
-PINNED_RELEASE = "2026_03"
-PINNED_SIZE = 8_780_552_383
-PINNED_SHA256 = "95bdf597d2f892295b5aa2925f5da593e1f2e1fcd7a0a4f5e66b9f1c2e83290d"
+PINNED_RELEASE = "2026_04"
+PINNED_SIZE = 9_182_717_121
+PINNED_SHA256 = "ddaae384703787f405e3ef8cad9723eb3ed2757617452cd0a71417c6b369288f"
 PINNED_URL = ("https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref50/"
               "uniref50.fasta.gz")
 PREVIOUS_RELEASES = ("https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/"
@@ -312,7 +312,7 @@ def main():
         source = cache / "uniref50.fasta.gz"
         if not source.is_file():
             raise SystemExit(
-                f"{source} not found. Download it first (~8.2 GiB):\n"
+                f"{source} not found. Download it first (~{PINNED_SIZE / (1 << 30):.1f} GiB):\n"
                 "  curl -O https://ftp.uniprot.org/pub/databases/uniprot/uniref/"
                 "uniref50/uniref50.fasta.gz\n"
                 "  curl -O https://ftp.uniprot.org/pub/databases/uniprot/uniref/"
@@ -377,8 +377,7 @@ def main():
 
     residues = sum(lengths)
     kept = lengths
-    # The current-release note leaves its version field blank ("Release: , --"),
-    # so the source SHA-256 below is the only thing that actually pins a build.
+    # Only the verified FASTA determines the release. The release note is optional.
     release = None
     if args.release_note and args.release_note.is_file():
         release = args.release_note.read_text().strip()

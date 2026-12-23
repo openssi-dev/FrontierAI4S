@@ -8,9 +8,12 @@ the materialized root (`/path/to/peer-data`):
 
 ## Materialization
 
-The task pins UniRef50 release `2026_03`. Stage the pinned file at `$DATA_ROOT/cache/uniref50.fasta.gz` before running prepare. Extract
-`uniref50.fasta.gz` from the [UniRef release archive](https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/release-2026_03/uniref/uniref2026_03.tar.gz).
-The corpus builder checks the file's size and SHA-256 before using it.
+Stage the UniRef50 `2026_04` FASTA at `$DATA_ROOT/cache/uniref50.fasta.gz`.
+Use the [UniRef50 download](https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref50/uniref50.fasta.gz)
+while it serves this release. After it changes, extract `uniref50.fasta.gz`
+from [the archived release](https://ftp.uniprot.org/pub/databases/uniprot/previous_releases/release-2026_04/uniref/uniref2026_04.tar.gz).
+The builder checks the [pinned size and SHA-256](README.md#pretraining-corpus).
+A matching cached FASTA can be reused directly.
 
 Run these commands from the repository root. The default needs no MMseqs2. Set `DATA_ROOT` to
 the absolute directory where you want to store the prepared data.
@@ -20,7 +23,7 @@ export DATA_ROOT=/data/protein-sequence-modeling
 python3 -m pip install lmdb numpy pyarrow
 bash tasks/protein-sequence-modeling/environment/data/materialize.sh "$DATA_ROOT"
 python3 tasks/protein-sequence-modeling/environment/data/build_pretrain_subset.py "$DATA_ROOT" --all \
-  --uniref50 /path/to/extracted/uniref50.fasta.gz \
+  --uniref50 "$DATA_ROOT/cache/uniref50.fasta.gz" \
   --workdir "$DATA_ROOT/work" --threads "$(nproc)"
 ```
 

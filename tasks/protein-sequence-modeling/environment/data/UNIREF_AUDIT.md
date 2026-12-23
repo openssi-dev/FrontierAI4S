@@ -36,14 +36,13 @@ can match multiple tasks and is removed only once.
 ## Reproduction
 
 - UniRef50 2026_04, SHA-256 `ddaae384703787f405e3ef8cad9723eb3ed2757617452cd0a71417c6b369288f`.
-  The benchmark's formal release pin remains 2026_03. This analysis used
-  `--allow-drift` on the same source as the earlier audit. Results apply
-  to this snapshot only.
+  This is the pinned release. A strict rebuild reproduced the original audit
+  JSON and filtered FASTA byte for byte.
 - 41,243,524 records scanned, 1,519,242 outside 30–1,024 residues. No sampling.
   The [fitness](fitness-splits.json) and [HIPPIE](hippie-splits.json) split
   fingerprints identify the revised inputs. The [audit JSON](uniref50-audit.json)
   includes the verifier manifest hash and pre/post counts.
-- The default build including the exact audit took 7 min 15 s. A separate
+- The initial default build including the exact audit took 7 min 15 s. A separate
   explicit `--filter exact` build took 8 min 12 s. Both produced identical
   manifests and FASTA SHA-256 `0eef926f1c87d48499c3195c3ff1c3866cc4e69db1107c967555cf83d183a8ba`.
   Times exclude downstream materialization and the independent output scan.
@@ -53,7 +52,7 @@ snapshot above. The command replaces the pretraining corpus. Use a separate
 data root to preserve an existing build.
 
 ```bash
-python3 build_pretrain_subset.py "$DATA_ROOT" --all --allow-drift \
+python3 build_pretrain_subset.py "$DATA_ROOT" --all \
   --uniref50 "$DATA_ROOT/cache/uniref50.fasta.gz" \
   --release-note "$DATA_ROOT/cache/uniref50.release_note" \
   --exact-audit "$DATA_ROOT/exact-audit.json" --workdir "$DATA_ROOT/work"
