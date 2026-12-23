@@ -51,7 +51,6 @@ on a proxy loss that ignores class imbalance or pillar balance.
 `fit` and `tune` are labeled and yours to use. The held-out eval split is not
 mounted in this container: its inputs and labels live only in the verifier and
 grader environments. Scores on `tune` are therefore an estimate, and `tune` is
-small for some tasks — `yeast_ppi` has 95 rows, `human_ppi` 315, `ppi_affinity`
-203 — so treat single-task movements on those as noisy and prefer the four-pillar
+small for some tasks — `yeast_ppi` has 95 rows and `ppi_affinity` 203 — so treat single-task movements on those as noisy and prefer the four-pillar
 aggregate when deciding what to keep. Note also that `SEQ_K["fold"] = 136` is
 calibrated to the 136 observed fold classes in `test_fold_holdout`.

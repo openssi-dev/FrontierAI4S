@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import grader
 import metrics
@@ -18,6 +19,55 @@ def load_data_script(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class HippieTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with mock.patch.dict(sys.modules, {"fitness": load_data_script("fitness")}):
+            cls.hippie = load_data_script("hippie")
+
+    def test_unordered_duplicates_conflicts_and_source_order(self):
+        sequences = {"a": "AA", "b": "BB", "alias": "AA", "c": "CC"}
+        records = [("a", "b", "1"), ("b", "alias", "1"),
+                   ("a", "c", "0"), ("c", "alias", "1"), ("c", "c", "0")]
+        rows, counts = self.hippie.clean(records, sequences, "eval", {})
+        self.assertEqual(counts, (2, 1, 2, 1))
+        self.assertEqual(rows, self.hippie.clean(reversed(records), sequences, "eval", {})[0])
+        for row in rows:
+            self.assertEqual(set(row), {"task", "example_id", "features", "label"})
+            self.assertEqual(set(row["features"]), {"sequence_a", "sequence_b"})
+            self.assertRegex(row["example_id"], r"^human_ppi/eval/[0-9a-f]{64}$")
+        flipped = [(a, b, str(1 - int(y))) for a, b, y in records]
+        other, _ = self.hippie.clean(flipped, sequences, "eval", {})
+        self.assertEqual([r["example_id"] for r in rows], [r["example_id"] for r in other])
+
+    def test_mapping_retries_and_rejects_release_drift(self):
+        import io
+
+        def response(release):
+            data = io.BytesIO(b"Entry\tSequence\tOrganism (ID)\nP1\tAA\t9606\nP2\tCC\t10090\n")
+            data.headers = {"X-UniProt-Release": release}
+            return data
+
+        with mock.patch.object(self.hippie.urllib.request, "urlopen", side_effect=[
+                TimeoutError(), response(self.hippie.RELEASE), response("other")]), \
+                mock.patch.object(self.hippie.time, "sleep"):
+            self.assertEqual(self.hippie.fetch_batch(["P1", "P2"]), {"P1": "AA"})
+            with self.assertRaisesRegex(ValueError, "drift"):
+                self.hippie.fetch_batch(["P1"])
+
+    def test_cross_split_sequence_and_cache_drift(self):
+        owners = {}
+        sequences = {"a": "AA", "alias": "AA", "b": "BB", "c": "CC"}
+        self.hippie.clean([("a", "b", "1")], sequences, "fit", owners)
+        with self.assertRaisesRegex(ValueError, "spans splits"):
+            self.hippie.clean([("c", "alias", "0")], sequences, "eval", owners)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / f"hippie-uniprot-{self.hippie.RELEASE}.tsv").touch()
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                self.hippie.mapping(root, set(), lambda _: "bad")
 
 
 class FitnessTests(unittest.TestCase):

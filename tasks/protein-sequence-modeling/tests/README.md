@@ -113,11 +113,11 @@ For the undirected physical interaction tasks `yeast_ppi` and `human_ppi`,
 pair-input benchmarks are notoriously vulnerable to ordered-pair artifacts and
 hub/length biases (**Park & Marcotte**, *"Flaws in evaluation schemes for
 pair-input computational predictions"*, *Nature Methods* 9, 1134–1136, 2012,
-doi:`10.1038/nmeth.2259`). In upstream PEER `human_ppi`, positive pairs exhibit a
+doi:`10.1038/nmeth.2259`). The former PEER `human_ppi` split exhibited a
 systematic ordering artifact where `len(sequence_b) > len(sequence_a)` by roughly
 $100$ amino acids on average, allowing an asymmetric sequence-free heuristic such
 as $p(A, B) = \sigma(|B| - |A|)$ to score far above chance on canonical `(A, B)`
-inputs alone. Evaluating every undirected pair in both orientations `(A, B)` and
+inputs alone. HIPPIE HC-HRNI3 replaces this split and keeps the same scoring rule. Evaluating every undirected pair in both orientations `(A, B)` and
 `(B, A)` in the label-free `main` container and scoring the symmetrized
 interaction probability $p_{\text{sym}} = \frac{1}{2}(p(A, B) + p(B, A))$
 restores physical permutation invariance ($p_{\text{sym}}(A, B) = p_{\text{sym}}(B, A)$)

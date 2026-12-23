@@ -1,4 +1,4 @@
-# Materializing the PEER data
+# Materializing the protein sequence data
 
 This file is not copied into the agent's workspace. Set `TASK_DATA_DIR` and `TASK_PRIVATE_DIR` to
 the materialized root (`/path/to/peer-data`):
@@ -32,14 +32,36 @@ Only the selected corpus is written. Keep scratch and the report outside public
 mounts. The search retains the existing 300-hit prefilter cap. Task counts
 describe observed hits and can overlap. Exact matching runs independently.
 
-The original PEER S3 bucket is unavailable. Four archived releases use mirrors
+The original PEER S3 bucket is unavailable. Three archived releases use mirrors
 with the original MD5 pins. For solubility and binary localization, cached
 original archives take precedence. Otherwise install PyArrow to read pinned
 [PEER Parquet splits](https://huggingface.co/datasets/taylor-joren/peer).
 Their counts match the original splits. Row equivalence remains unverified.
 See [split definitions](README.md) for the new tasks.
 
-Both are **operator-run**, never executed automatically by Harbor, and safe to
+### Human PPI
+
+Use a new data root when upgrading. Preparation replaces both public and
+private views, including any previous pretraining corpus. Never mix legacy
+PEER Human PPI training pairs with the HIPPIE evaluation split.
+
+The converter downloads the [HIPPIE HC-HRNI3 archive](https://cbdm-01.zdv.uni-mainz.de/hippie/downloads/HIPPIE-HC-HRNI3.zip)
+to `cache/HIPPIE-HC-HRNI3.zip`. The pinned ZIP contains CSVs only.
+For train, validation and balanced test, it resolves all 12,731 accessions
+against UniProtKB 2026_04, including unreviewed human entries. For offline
+use or after a release change, stage `cache/hippie-uniprot-2026_04.tsv`
+from that release. Each headerless LF-terminated line contains the primary
+accession and uppercase sequence separated by one tab, sorted by accession.
+See `hippie.py` for exact archive and mapping SHA-256 pins. The materializer
+also verifies all four emitted JSONL hashes in `hippie-splits.json`.
+Keep the archive and mapping private to the operator. This repository
+distributes preparation code only. Check redistribution rights with the
+[HIPPIE maintainers](https://cbdm-01.zdv.uni-mainz.de/hippie/) before sharing
+derived data. The article license alone does not establish archive terms.
+
+### Outputs
+
+Both scripts are **operator-run**, never executed automatically by Harbor, and safe to
 rerun. They produce:
 
 ```text

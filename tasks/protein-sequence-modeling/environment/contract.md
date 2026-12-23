@@ -27,8 +27,8 @@ out of scope.
 
 Three sources, all mounted read-only under `/workspace/data`:
 
-- `fit/<task>.jsonl` contains 501,981 labeled training examples.
-- `tune/<task>.jsonl` contains 263,236 examples for model selection.
+- `fit/<task>.jsonl` contains 637,877 labeled training examples.
+- `tune/<task>.jsonl` contains 283,526 examples for model selection.
 - `pretrain/uniref50_subset.fasta` contains unlabeled UniRef50. The manifest
   records the filtering policy. The default excludes MMseqs2 hits with at least
   50% identity and 80% coverage of each sequence.

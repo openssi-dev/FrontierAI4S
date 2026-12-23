@@ -1,4 +1,4 @@
-# PEER data
+# Protein sequence data
 
 Schema `peer-protein-input/v2`. Row and prediction formats are specified in
 `/workspace/contract.md`. In this workspace, `/workspace/data` holds this file and four read-only
@@ -20,10 +20,13 @@ The [ProteinGym v1.3 substitutions](https://github.com/OATML-Markslab/ProteinGym
 uses the project's MIT license. Credit Notin et al. (2023) and the original studies
 in the pinned inventory. [FLIP2](https://flip.protein.properties/) distributes
 TrpB (Johnston et al.) and Hydro (Escobedo et al.) under CC BY 4.0.
-The other eight tasks retain the [PEER](https://arxiv.org/abs/2206.02096)
+Human PPI uses [HIPPIE 3.0 HC-HRNI3](https://cbdm-01.zdv.uni-mainz.de/hippie/download/)
+and [UniProtKB](https://www.uniprot.org/help/license) human sequences (2026_04,
+CC BY 4.0 for UniProt data). See [HIPPIE 3.0](https://doi.org/10.1093/nar/gkag1183)
+for dataset construction. The other seven tasks retain the [PEER](https://arxiv.org/abs/2206.02096)
 and [TAPE](https://arxiv.org/abs/1906.08230) source terms and splits.
-The operator pins source digests in `fitness.py` and `materialize.py` and checks
-the generated fitness views against `fitness-splits.json`.
+The operator pins source digests in `fitness.py`, `hippie.py` and `materialize.py` and checks
+the generated fitness and Human PPI views against split fingerprints.
 
 ## Split membership
 
@@ -48,6 +51,14 @@ the generated fitness views against `fitness-splits.json`.
   correlations, one for TrpB and one for Hydro. Ties use average ranks. A
   constant vector or a group with fewer than two variants contributes zero.
 
+- Human PPI uses the published training, validation and balanced test sets.
+  Group pairs by unordered full sequences, drop conflicting groups and keep
+  one example per consistent group. Reject any identical sequence across
+  Human PPI splits. Other tasks can include individual proteins. Hash the
+  split and canonical pair to choose an input order, assign IDs and sort
+  rows independently of source order. Only the two sequences are features.
+  The 1:10 test variant stays outside all three data views.
+
 | Task | fit | tune | eval | eval split |
 | --- | --- | --- | --- | --- |
 | proteingym_zero_shot | 146,823 | 176,969 | 841,920 | unseen proteins |
@@ -59,9 +70,9 @@ the generated fitness views against `fitness-splits.json`.
 | fold | 12,312 | 736 | 718 | test_fold_holdout |
 | secondary_structure | 8,678 | 2,170 | 513 | cb513 |
 | yeast_ppi | 4,945 | 95 | 394 | test |
-| human_ppi | 35,669 | 315 | 237 | test |
+| human_ppi | 171,565 | 20,605 | 20,252 | HC-HRNI3 balanced test |
 | ppi_affinity | 2,421 | 203 | 326 | test |
-| **total examples** | **501,981** | **263,236** | **1,159,741** | |
+| **total examples** | **637,877** | **283,526** | **1,179,756** | |
 
 ## Pretraining corpus
 

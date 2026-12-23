@@ -1,3 +1,5 @@
+> Historical results for PEER Human PPI before #18. The HIPPIE split requires a new audit.
+
 # UniRef50 overlap audit for the revised Function pillar
 
 On 39,724,282 eligible UniRef50 records, the current MMseqs2 policy removed

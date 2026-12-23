@@ -7,7 +7,7 @@ checkpoint on the labeled `tune` split, and writes a package that satisfies
 the tedious parts already work, so research can start from something that runs.
 
 ```bash
-# quick pass, minutes, to see the whole path work
+# Short training budgets. Final tune evaluation runs over the complete split.
 python3 train.py --data /workspace/data --out /workspace/research/try \
     --pretrain-hours 0.05 --finetune-hours 0.05 --corpus-limit 20000
 
@@ -21,6 +21,16 @@ python3 publish.py /workspace/research/seed-0/submission --to /workspace/submiss
 python3 train.py --data /workspace/data --out /workspace/research/seed-1/submission \
     --model esm2_t6_8M --pretrain-hours 8 --finetune-hours 3 --seed 1
 ```
+
+## Human PPI compute
+
+HIPPIE increases the number of fit pairs from 35,669 to 171,565. Unchanged
+square-root sampling raises this task's expected share of fine-tuning steps
+from 10.15% to 19.85%. Its score still has weight 1/12. Each tune evaluation
+now processes 20,605 pairs twice. The 1,024-token limit includes two special
+tokens per chain. At least one chain exceeds 1,022 residues in 26,447 fit,
+5,030 tune and 5,260 balanced test pairs. Both prediction and training keep
+the same prefix. Consider this truncation when interpreting scores.
 
 ## What is here
 

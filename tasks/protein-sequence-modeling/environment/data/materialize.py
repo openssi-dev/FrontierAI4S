@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Materialize pinned PEER protein data into the peer-protein-input/v2 layout.
+"""Materialize pinned protein data into the peer-protein-input/v2 layout.
 
-Downloads the public PEER/TAPE archives (pinned URL + md5), converts each LMDB
+Downloads PEER/TAPE, fitness and HIPPIE sources, converts each
 split to JSONL, and writes three views under the target directory:
 
   public/development/   fit/<task>.jsonl, tune/<task>.jsonl, stats.json, manifest.json
@@ -26,6 +26,7 @@ import zipfile
 from pathlib import Path
 
 import fitness
+import hippie
 
 SCHEMA = "peer-protein-input/v2"
 PRIVATE_SCHEMA = "peer-protein-private-labels/v2"
@@ -78,11 +79,7 @@ SPEC = {
         inner="yeast_ppi", kind="pair_classification", classes=2, target="interaction",
         splits={"train": "fit", "valid": "tune", "test": "eval"},
         counts={"fit": 4945, "tune": 95, "eval": 394}),
-    "human_ppi": dict(
-        url=f"{MIRROR}/human-ppi/resolve/b28cff1c75befcba6ff0016e42afedb8deec99bd/original/human_ppi.zip", md5="89885545ebc2c11d774c342910230e20",
-        inner="human_ppi", kind="pair_classification", classes=2, target="interaction",
-        splits={"train": "fit", "valid": "tune", "test": "eval"},
-        counts={"fit": 35669, "tune": 315, "eval": 237}),
+    "human_ppi": dict(kind="pair_classification", classes=2),
     "ppi_affinity": dict(
         url=f"{MIRROR}/ppi-affinity/resolve/f7ebd406a606d2e707600b92f32bc322502dffa3/original/ppi_affinity.zip", md5="d114907fd20c75820e41881f8901e9e4",
         inner="ppi_affinity", kind="pair_regression", target="interaction",
@@ -297,7 +294,10 @@ def main():
     cache.mkdir(parents=True, exist_ok=True)
     views = {"fit": {}, "tune": {}, "eval": {}}
     for task, spec in SPEC.items():
-        convert_task(task, spec, cache, views)
+        if task == "human_ppi":
+            hippie.convert(cache, views, sha256)
+        else:
+            convert_task(task, spec, cache, views)
     fitness.convert(cache, views, sha256)
     stats = statistics(views)
 
@@ -331,12 +331,13 @@ def main():
         "fit_standard_deviation": {"ppi_affinity": stats["ppi_affinity"]["std"]},
         "counts": {task: len(views["eval"][task]) for task in TASKS}})
 
-    pins = json.loads(Path(__file__).with_name("fitness-splits.json").read_text())
-    for directory, expected in pins.items():
-        files = json.loads((staging / directory / "manifest.json").read_text())["files"]
-        for name, digest in expected.items():
-            if files.get(name) != digest:
-                raise ValueError(f"Fitness split drift: {directory}/{name}")
+    for source in ("fitness", "hippie"):
+        pins = json.loads(Path(__file__).with_name(f"{source}-splits.json").read_text())
+        for directory, expected in pins.items():
+            files = json.loads((staging / directory / "manifest.json").read_text())["files"]
+            for name, digest in expected.items():
+                if files.get(name) != digest:
+                    raise ValueError(f"{source} split drift: {directory}/{name}")
 
     for name in ("public", "private"):
         final = target / name
