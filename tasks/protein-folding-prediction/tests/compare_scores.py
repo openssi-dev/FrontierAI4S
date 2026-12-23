@@ -1,4 +1,4 @@
-"""Compare two trusted paired_scores.json files from the same full nine-track split."""
+"""Compare two trusted paired_scores.json files from the same split."""
 import argparse
 import json
 from pathlib import Path
@@ -12,24 +12,37 @@ def compare(candidate, reference, draws=2000, seed=101):
     for field in ("suite_manifest_sha256", "grader_sha256"):
         if not candidate[field] or candidate[field] != reference[field]:
             raise ValueError(f"Different or missing {field}")
-    if any(set(run["tracks"]) != set(TRACKS) for run in (candidate, reference)):
-        raise ValueError("Expected all nine tracks")
+    tracks = tuple(candidate["tracks"])
+    if set(tracks) != set(reference["tracks"]) or set(tracks) not in (
+            set(TRACKS), {"monomer_rna", "monomer_dna"}):
+        raise ValueError("Expected nine tracks or the standalone nucleic acid suite")
+    groups = candidate.get("near_duplicate_groups")
+    if groups != reference.get("near_duplicate_groups"):
+        raise ValueError("Different near-duplicate groups")
     ids = sorted({row[0] for rows in candidate["tracks"].values() for row in rows})
-    index = {name: i for i, name in enumerate(ids)}
-    sums = np.zeros((len(ids), len(TRACKS)))
+    if groups is None:
+        groups = {rid: rid for rid in ids}
+        unit = "assembly"
+    else:
+        if not set(ids) <= groups.keys():
+            raise ValueError("Missing near-duplicate groups")
+        unit = "near_duplicate_group"
+    labels = sorted({groups[rid] for rid in ids})
+    index = {name: i for i, name in enumerate(labels)}
+    sums = np.zeros((len(labels), len(tracks)))
     counts = np.zeros_like(sums)
     differences = {}
-    for j, track in enumerate(TRACKS):
+    for j, track in enumerate(tracks):
         left, right = (run["tracks"][track] for run in (candidate, reference))
         if not left or [r[:-1] for r in left] != [r[:-1] for r in right]:
             raise ValueError(f"Unmatched targets for {track}")
         differences[track] = [a[-1] - b[-1] for a, b in zip(left, right)]
         for row, delta in zip(left, differences[track]):
-            i = index[row[0]]
+            i = index[groups[row[0]]]
             sums[i, j] += delta
             counts[i, j] += 1
 
-    deltas = dict(zip(TRACKS, sums.sum(axis=0) / counts.sum(axis=0)))
+    deltas = dict(zip(tracks, sums.sum(axis=0) / counts.sum(axis=0)))
     overall, _ = aggregate_modalities(deltas)
     leave_one_out = {}
     for track in ("monomer_rna", "monomer_dna"):
@@ -43,16 +56,30 @@ def compare(candidate, reference, draws=2000, seed=101):
         leave_one_out[track] = {"min": min(scores), "max": max(scores),
                                 "rank_reversals": sum(bool(x * overall < 0) for x in scores)}
 
-    # Draw a shared assembly sample across all tracks, preserving within-assembly dependence.
+    # Draw whole groups once per replicate, preserving dependence across tracks.
+    present = counts > 0
+    means = np.divide(sums, counts, out=np.zeros_like(sums), where=present)
+    group_deltas = dict(zip(tracks, means.sum(axis=0) / present.sum(axis=0)))
+    group_samples = []
     rng = np.random.default_rng(seed)
     samples = []
     for _ in range(draws):
-        selected = rng.integers(len(ids), size=len(ids))
+        selected = rng.integers(len(labels), size=len(labels))
         n = counts[selected].sum(axis=0)
         if np.all(n):
             sample = sums[selected].sum(axis=0) / n
-            samples.append(aggregate_modalities(dict(zip(TRACKS, sample)))[0])
+            samples.append(aggregate_modalities(dict(zip(tracks, sample)))[0])
+            equal = means[selected].sum(axis=0) / present[selected].sum(axis=0)
+            group_samples.append(aggregate_modalities(dict(zip(tracks, equal)))[0])
     return {
+        "bootstrap_unit": unit,
+        "units_by_track": dict(zip(tracks, present.sum(axis=0).tolist())),
+        "experimental_group_equal": {
+            "track_deltas": group_deltas,
+            "score_delta": aggregate_modalities(group_deltas)[0],
+            "score_delta_95pct": (np.percentile(group_samples, [2.5, 97.5]).tolist()
+                                  if group_samples else None),
+        } if unit == "near_duplicate_group" else None,
         "score_delta": overall,
         "track_deltas": deltas,
         "tracks_improved": sum(bool(x > 0) for x in deltas.values()),

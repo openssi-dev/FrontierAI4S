@@ -672,6 +672,12 @@ def _score_accepted_predictions(
         "invalid_predictions": invalid,
         "tracks": {},
     }
+    groups = json.loads((suite / "suite_manifest.json").read_text()).get("near_duplicate_groups")
+    group_scores = {}
+    if groups is not None:
+        if set(groups) != set(requests) or not set(groups.values()) <= set(requests):
+            raise ValueError("Incomplete near-duplicate group map")
+        groups = {rid.lower(): label for rid, label in groups.items()}
     paired = {}
     for track, rows in targets.items():
         suffix = "dockqv2" if track in NA_TRACKS else "ost"
@@ -679,6 +685,12 @@ def _score_accepted_predictions(
         points = {}
         metrics = track_score(track, rows, read_csv(raw) if raw.is_file() else [], contributions=points)
         metrics["assemblies"] = len({key[0] for key in points})
+        if groups is not None:
+            by_group = {}
+            for key, value in points.items():
+                by_group.setdefault(groups[key[0]], []).append(value)
+            metrics["groups"] = len(by_group)
+            group_scores[track] = mean(mean(values) for values in by_group.values())
         report["tracks"][track] = metrics
         if paired_scores is not None:
             paired[track] = [[*key, points[key]] for key in sorted(points)]
@@ -687,15 +699,22 @@ def _score_accepted_predictions(
             "suite_manifest_sha256": suite_sha,
             "grader_sha256": sha256_file(Path(__file__)),
             "tracks": paired,
+            "near_duplicate_groups": groups,
         })
     scores = {track: metrics["score"] for track, metrics in report["tracks"].items()}
     overall_score, modalities = aggregate_modalities(scores)
     report["diagnostics"] = score_diagnostics(report["tracks"], modalities)
+    if group_scores:
+        experimental, breakdown = aggregate_modalities(group_scores)
+        report["experimental_group_equal"] = {
+            "score": experimental, "modalities": breakdown, "tracks": group_scores,
+        }
     report["modalities"] = modalities
     report["score"] = overall_score
     report["reward"] = overall_score
     report["reward_definition"] = (
         "equal-weighted mean across the 5 FoldBench structural modalities (FOLD_GROUPS)"
+        if len(modalities) == len(FOLD_GROUPS) else "equal-weighted mean across present modalities"
     )
     write_json(output / "report.json", report)
     write_json(

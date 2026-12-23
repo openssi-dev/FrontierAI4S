@@ -79,6 +79,15 @@ class SplitSuiteTests(unittest.TestCase):
         split(self.root, self.root)
         val, test = ids(self.root / "foldbench-val"), ids(self.root / "foldbench-test")
         self.assertFalse(val & test)
+        mappings = {}
+        for name, keep in [("val", val), ("test", test)]:
+            path = self.root / f"foldbench-{name}/suite/suite_manifest.json"
+            groups = json.loads(path.read_text())["near_duplicate_groups"]
+            self.assertEqual(set(groups), keep)
+            self.assertTrue(set(groups.values()) <= keep)
+            mappings.update(groups)
+        self.assertEqual(mappings["0002-assembly1"], mappings["0100-assembly1"])
+        self.assertEqual(mappings["0003-assembly1"], mappings["0101-assembly1"])
         self.assertEqual(val | test, set(self.tracks))
         for pair in (("0001-assembly1", "0001-assembly2"), ("0002-assembly1", "0100-assembly1"),
                      ("0003-assembly1", "0101-assembly1")):

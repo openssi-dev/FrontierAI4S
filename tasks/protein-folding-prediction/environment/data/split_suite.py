@@ -120,7 +120,7 @@ def assign(manifest: dict, groups: list[list[str]], fraction: float, seed: str, 
 
 
 def write_part(source: Path, dest: Path, manifest: dict, requests: dict, keep: set[str], name: str,
-               fraction: float, seed: str, source_sha: str, max_per_track: int) -> dict:
+               fraction: float, seed: str, source_sha: str, max_per_track: int, group_ids: dict) -> dict:
     if dest.exists():
         shutil.rmtree(dest)
     suite_out = dest / "suite"
@@ -152,6 +152,7 @@ def write_part(source: Path, dest: Path, manifest: dict, requests: dict, keep: s
     (dest / "features.esmc6b_final_int8.jsonl").write_text("".join(f"{line}\n" for line in feature_rows))
     by_track = collections.Counter(track for item in items for track in item["tracks"])
     out = dict(manifest, requests=items, assemblies=len(items),
+               near_duplicate_groups={rid: group_ids[rid] for rid in keep},
                assemblies_by_track={track: by_track.get(track, 0) for track in manifest["assemblies_by_track"]},
                targets_by_track=targets_by_track,
                split={"name": name, "validation_fraction": fraction, "max_per_track": max_per_track, "seed": seed,
@@ -174,13 +175,14 @@ def main() -> None:
     manifest, requests = load_requests(source / "suite")
     source_sha = hashlib.sha256((source / "suite" / "suite_manifest.json").read_bytes()).hexdigest()
     groups = groups_of(manifest, requests)
+    group_ids = {rid: min(group) for group in groups for rid in group}
     validation = assign(manifest, groups, args.validation_fraction, args.seed, args.max_per_track)
     test = {item["request_id"] for item in manifest["requests"]} - validation
     report = {"groups": len(groups), "largest_group": max(len(g) for g in groups)}
     for name, keep in (("validation", validation), ("test", test)):
         dest = args.output_root / ("foldbench-val" if name == "validation" else "foldbench-test")
         report[name] = write_part(source, dest, manifest, requests, keep, name,
-                                  args.validation_fraction, args.seed, source_sha, args.max_per_track)
+                                  args.validation_fraction, args.seed, source_sha, args.max_per_track, group_ids)
     print(json.dumps(report, indent=2))
 
 

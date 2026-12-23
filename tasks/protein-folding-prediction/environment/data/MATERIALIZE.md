@@ -31,3 +31,57 @@ empty destination for the first download.
 Publication includes neither ESMC-6B weights nor unquantized feature masters,
 MSA payloads, credentials or experiment artifacts. The model weights under
 `models/` remain ESMFold2-Fast **reference-only** data under the rules above.
+
+## Optional nucleic acid monomer experiment
+
+Use Python 3.10+ with Biopython 1.85. From this directory, choose a fresh output for
+each build. `DATA_ROOT` contains the existing `foldbench-val` and `foldbench-test` folders.
+The builder copies the test data and checks overlap against both splits. Keep the
+original validation split. The new structures belong only to the experimental test set.
+
+```sh
+python3 extend_monomers.py --base "$DATA_ROOT" experiment-representatives
+python3 extend_monomers.py --base "$DATA_ROOT" --all-candidates experiment-expanded
+```
+
+Omit `--base` for a standalone two-track smoke test on the additions alone. Its
+aggregate is the mean of just the RNA and DNA tracks. Do not compare it to a
+nine-track leaderboard score. Point the evaluation harness at the new suite,
+feature manifest and ground truths, maintaining the usual label isolation.
+The builder downloads first assemblies from RCSB or reads `--cache DIR` containing
+uppercase PDB IDs with the suffix `.gz`. It checks SHA-256 on decompressed mmCIF
+bytes. A changed archive requires review before updating the pin.
+
+| Panel | Added RNA / DNA | Test RNA / DNA | Test groups RNA / DNA | Total RNA / DNA including validation |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 0 / 0 | 12 / 12 | 11 / 3 | 15 / 14 |
+| Representatives | 22 / 3 | 34 / 15 | 33 / 6 | 37 / 17 |
+| Expanded | 33 / 4 | 45 / 16 | 33 / 6 | 48 / 18 |
+
+The expanded panel includes the representatives. Do not concatenate the two.
+The public candidate list is for research and baseline replay. Keep results
+separate from the official leaderboard.
+
+### Candidate provenance and limits
+
+The [FoldBench methods](https://doi.org/10.1038/s41467-025-67127-3) motivated
+this screen. We extended the first public release window from 2024-11-01 through
+2026-12-23. We queried RCSB first assemblies with one RNA or DNA polymer chain,
+non-NMR and resolution below 4.5 Å. We checked at least four resolved residues,
+excluded all-unknown polymers and estimated 10 < tokens < 2560 from standard
+residues and observed non-water ligand and modified-residue heavy atoms.
+We retained the highest-resolution entry per canonical sequence and excluded
+original monomer sequences.
+
+The training proxy was 13,331 unique PDB nucleic acid sequences from entries
+released by 2021-09-30. Exclude exact matches and MMseqs2 nucleotide hits with
+at least 40% local identity (revision 4029ec6, U converted to T, X to N,
+`--search-type 3 -k 8 --mask 0 --min-seq-id 0.4 -e 0.001`). Remove groups
+overlapping any original assembly using `split_suite.py`. The representative
+flag selects the best resolution in each remaining group, breaking ties by ID.
+
+This proxy retained 14 of 15 original RNA sequences and 8 of 14 DNA sequences
+in a historical backtest. A search miss cannot certify low homology. Before
+promotion, verify the training inventory, exact tokenization, modified residues,
+native self-scores and matched reference replays. Neither panel changes the
+pinned release or default materialization.

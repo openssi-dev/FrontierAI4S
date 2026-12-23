@@ -101,8 +101,18 @@ scorer image. Historical full-suite summary tables cannot serve as inputs.
 Positive differences favor the candidate. The tool counts strict track gains and
 reports the range of aggregate differences and strict rank reversals when dropping
 one RNA or DNA monomer target at a time. A singleton track has no such range.
-The exploratory 95% percentile interval uses 2,000 paired assembly bootstrap draws
-(seed 101), keeping all rows of a sampled assembly together across tracks. Draws
+Fresh splits store the original near-duplicate groups in the suite manifest.
+The verifier also reports `experimental_group_equal`. Within each track, average
+all target outcomes in each group, including failures, then average group means
+equally. Apply the usual modality weights to those track scores. For example,
+two successes in one group and one failure in another yield 1/2 under equal
+group weighting and 2/3 under target weighting. Only the latter feeds reward.
+
+The paired tool reports both differences and exploratory 95% percentile intervals.
+Each of 2,000 draws (seed 101) samples entire near-duplicate groups with replacement,
+keeping their rows together across tracks. The two weighting schemes share draws.
+Older files without group metadata on either side use assembly sampling and have
+no group-equal estimate. Mixed or inconsistent mappings are rejected. Draws
 missing a track are excluded and the retained count is reported. Interpret intervals
 cautiously with few assemblies or many excluded draws. This does not test simultaneous
 significance across nine tracks.

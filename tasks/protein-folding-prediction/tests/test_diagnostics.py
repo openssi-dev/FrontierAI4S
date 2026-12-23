@@ -62,6 +62,27 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(result["complete_draws"], 100)
         self.assertEqual(result["score_delta_95pct"], [0, 0])
 
+    def test_cluster_bootstrap_and_equal_group_weight(self):
+        # Two copies from one family and a singleton, shared across both tracks.
+        groups = {"a": "a", "b": "a", "c": "c"}
+        rows = {t: [[rid, "A", int(rid != "c")] for rid in groups]
+                for t in ("monomer_rna", "monomer_dna")}
+        left = {"suite_manifest_sha256": "split", "grader_sha256": "version",
+                "tracks": rows, "near_duplicate_groups": groups}
+        right = copy.deepcopy(left)
+        for track in right["tracks"].values():
+            for row in track:
+                row[-1] = 0
+        result = compare(left, right, draws=100)
+        self.assertEqual(result["bootstrap_unit"], "near_duplicate_group")
+        self.assertEqual(result["units_by_track"]["monomer_dna"], 2)
+        self.assertAlmostEqual(result["score_delta"], 2 / 3)
+        self.assertEqual(result["experimental_group_equal"]["score_delta"], 0.5)
+        self.assertEqual(result["experimental_group_equal"]["score_delta_95pct"], [0, 1])
+        right["near_duplicate_groups"]["b"] = "b"
+        with self.assertRaisesRegex(ValueError, "Different near-duplicate"):
+            compare(left, right)
+
     def test_private_export_includes_unscored_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
