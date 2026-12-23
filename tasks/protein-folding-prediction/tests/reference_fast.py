@@ -43,6 +43,10 @@ def main():
         parser.add_argument(key, type=Path)
     parser.add_argument("--esmc", type=Path, help="Required for requests containing proteins")
     parser.add_argument("--ids", type=Path, help="Optional newline-delimited subset")
+    parser.add_argument("--failed-ids", type=Path,
+                        help="Record inference errors and continue instead of stopping on first error")
+    parser.add_argument("--low-memory", action="store_true",
+                        help="Use upstream fused kernels and offload ESMC after encoding")
     args = parser.parse_args()
     items = json.loads((args.suite / "suite_manifest.json").read_text())["requests"]
     if args.ids:
@@ -51,11 +55,17 @@ def main():
         if len(items) != len(ids):
             raise ValueError("Unexpected request IDs")
     args.output.mkdir(exist_ok=True, parents=True)
+    if args.failed_ids:
+        args.failed_ids.touch(exist_ok=False)
     builder = ESMFold2InputBuilder(ccd_cache=args.ccd_cache.resolve())
     model = ESMFold2Model.from_pretrained(str(args.checkpoint.resolve()), load_esmc=False).eval().cuda()
     if args.esmc:
         model.load_esmc(str(args.esmc.resolve()), precision="bf16")
-    model.set_kernel_backend(None)
+        if args.low_memory:
+            def offload(module, inputs, output):
+                module.cpu()
+            model._esmc.register_forward_hook(offload)
+    model.set_kernel_backend("fused" if args.low_memory else None)
     model.set_chunk_size(64)
     for row in items:
         rid = row["request_id"]
@@ -63,7 +73,18 @@ def main():
         if hashlib.sha256(raw).hexdigest() != row["sha256"]:
             raise ValueError(f"Request changed for {rid}")
         start = time.monotonic()
-        cif = predict(json.loads(raw), builder, model, args.esmc is not None)
+        if args.esmc and args.low_memory:
+            model._esmc.cuda()
+        request = json.loads(raw)
+        try:
+            cif = predict(request, builder, model, args.esmc is not None)
+        except RuntimeError as error:
+            if args.failed_ids is None:
+                raise
+            with args.failed_ids.open("a") as stream:
+                print(rid, file=stream)
+            print(rid, type(error).__name__, flush=True)
+            continue
         with (args.output / (rid + ".cif")).open("x") as stream:
             stream.write(cif)
         print(rid, round(time.monotonic() - start, 2), flush=True)

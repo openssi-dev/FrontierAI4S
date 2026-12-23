@@ -10,7 +10,7 @@ the individual scores required to remove two rows, add 37 and reweight groups.
 | Reference | Status |
 | --- | --- |
 | Native structures | All 1,483 assemblies replayed against themselves |
-| ESMFold2-Fast | RNA and DNA replayed, protein-containing tracks pending |
+| ESMFold2-Fast | Full replay, 1,465 accepted predictions and 18 explicit failures |
 | Trivial control | Historical aggregate only. Recover the exact generator or complete predictions |
 | One-epoch 49M starter | Historical estimate only. Recover the checkpoint or label a new training run as a new baseline |
 | AlphaFold 3, NovaAtom-Lite, AnewFold | Recover complete specialist predictions and freeze the track assignments before computing a composite |
@@ -20,6 +20,22 @@ per-target export privately as described in [paired comparisons](README.md#paire
 Check membership, missing rows and the scoring image before publishing a
 reference. An absent archive does not establish a zero score. Only missing
 predictions in an actual run receive zero. Leave normalized v2 scores unset.
+
+## Replaying an archive
+
+Run the following in the pinned scorer image with a fresh writable output
+directory. Supply one mmCIF per request named `REQUEST_ID.cif`. If inference
+actually failed, list the failed IDs one per line with `--failed-ids FILE`.
+An incomplete archive with unknown failure status cannot be used as an anchor.
+Use `--native` in place of `--predictions DIR` for self-comparison.
+
+```sh
+python tests/replay_reference.py "$DATA_ROOT/foldbench-test" "$OUTPUT" \
+  --predictions "$PREDICTIONS" --paired "$PAIRED"
+```
+
+The organizer has access to native files during scoring. Only the isolated
+candidate runner can verify a submission.
 
 ## Native replay
 
@@ -41,6 +57,10 @@ counting assemblies within each track. Assemblies can occur in several tracks.
 | Protein–DNA | 0.961415 | 0.959635 | 12 | 176/180 |
 | Protein–ligand | 0.998175 | 0.996454 | 1 | 529/544 |
 | Five-modality mean | 0.990198 | 0.989793 | 21 | |
+
+Rejoining the original targets with the v1 grader and restoring both archived
+DNA self-comparisons gives 0.990220. The suite change alone accounts for
+−0.000022, followed by −0.000406 from group weighting on v2.
 
 The native score is a pipeline check. It is unsuitable as an automatic
 normalization anchor. Review missing interface evaluations before changing
@@ -73,6 +93,26 @@ separately. The cutoffs were 0 bond outliers, 0 unexpected signs and
 5% even on native structures. Protein–peptide loses 7/41 natives. Keep
 these flags out of reward. Controlled tests cover chain omission, distorted
 bonds, inverted centers and collapsed chains.
+
+### Successful interfaces
+
+Supply `--paired "$PAIRED"` to restrict the extra summary to assemblies with
+at least one successful interface in each track. This requires the matching
+private export. Count each assembly once per track. Measure all its observed
+polymer chains. Report the mapping denominator separately as OST can omit a
+chain even on a self-comparison. Atom coverage on mapped chains was
+100% for native self-comparisons. Missing chain assignments therefore need
+separate reporting. For ligand-only cases also run the OST
+structure comparison for chain maps. Keep ligand scoring unchanged.
+
+| Native track | Successful assemblies | With OST mapping | Polymer chains mapped | Joint passes |
+| --- | ---: | ---: | ---: | ---: |
+| Protein–protein | 227 | 227 | 677/685 | 208 |
+| Antibody–antigen | 100 | 100 | 334/335 | 92 |
+| Protein–peptide | 39 | 39 | 133/135 | 32 |
+| Protein–RNA | 39 | 39 | 136/143 | 37 |
+| Protein–DNA | 172 | 171 | 635/646 | 168 |
+| Protein–ligand | 543 | 542 | 840/840 | 528 |
 
 ## ESMFold2-Fast nucleic acid replay
 
@@ -109,3 +149,77 @@ diagnostic omits OST remapping and stereochemical filtering. OST uses more
 detailed chemistry than the coarse screen. A high coverage fraction alone
 cannot establish physical validity. The nucleic acid modality scored 0.449012.
 At fixed expanded membership, group weighting changed it by −0.006190.
+
+## ESMFold2-Fast full replay
+
+The organizer run used seed 101, one sample, three loops, 50 sampling steps
+and no MSA. The primary path used the reference kernels with chunk size 64.
+Protein-containing inputs used the full frozen bfloat16 ESMC encoder.
+The run used RTX A6000 and RTX PRO 6000 GPUs with 48 and 96 GB of memory
+respectively. For the [100 low-memory outputs](fast_low_memory.txt), use
+`--low-memory` to offload ESMC after encoding and use the upstream fused
+kernels. This includes six requests recovered after worker interruptions.
+Use the standard path for all other successful requests. Prefer standard
+outputs when both paths completed. Different kernels and devices can affect
+floating-point results. No ranking or selection used native scores.
+
+The run produced 1,465 predictions for 1,483 requests. All [18 failed
+requests](fast_failures.txt) ran out of memory on at least one attempt.
+One also encountered an SVD failure. Include their target rows as zeros.
+To record failures in a new run, pass `--failed-ids NEW_FILE` during inference
+and review the exceptions before replaying. Never reuse a previous failure
+list for a different archive.
+
+### Score comparison
+
+For the v1 reconstruction, use the original grader and target tables,
+reuse the common prediction outcomes and restore the archived seed 101
+predictions for 8G2N and 8TWH. This is a controlled replay comparison,
+distinct from the historical 1,522-request table. The v1 score was 0.585736.
+Changing the data lowered it by 0.009018. Equal group weighting lowered it
+by a further 0.015382, a total change of −0.024399 using unrounded scores.
+
+Both score columns use v2 targets. Missing or invalid rows include evaluator
+failures in addition to absent predictions. The physical column counts
+assemblies with predictions, independently of their FoldBench score.
+
+| Track | Target mean | Group mean | Missing or invalid rows | Physical passes |
+| --- | ---: | ---: | ---: | ---: |
+| Protein | 0.829793 | 0.830621 | 2 | 257/322 |
+| RNA | 0.486333 | 0.487232 | 0 | 27/45 |
+| DNA | 0.424071 | 0.410792 | 0 | 4/14 |
+| Protein–protein | 0.528736 | 0.512809 | 28 | 125/225 |
+| Antibody–antigen | 0.283871 | 0.353081 | 6 | 35/103 |
+| Protein–peptide | 0.585366 | 0.652047 | 6 | 14/41 |
+| Protein–RNA | 0.588235 | 0.559524 | 0 | 17/39 |
+| Protein–DNA | 0.662379 | 0.574752 | 11 | 93/180 |
+| Protein–ligand | 0.507299 | 0.453936 | 61 | 400/531 |
+| Five-modality mean | 0.576719 | 0.561337 | 114 | |
+
+Against native self-comparisons, the paired raw difference was −0.428456
+with a group bootstrap 95% interval of [−0.460282, −0.396218]. Out of
+2,000 draws, 1,995 contained every track. This comparison measures the gap
+to the native replay. It does not measure uncertainty in the protocol change.
+
+Across unique assemblies the joint screen passed 957/1,465 predictions
+(65.3%) and 1,420/1,483 natives (95.8%). Among predictions, 302 exceeded
+the bond threshold, six the chirality threshold and 309 the short-contact
+threshold. These categories overlap. The native flags and chain mapping
+losses argue against enforcing a physical penalty at this stage.
+
+### ESMFold2-Fast assemblies with a successful interface
+
+The mapping column counts assemblies with usable OST mappings among
+assemblies with at least one successful interface. Coverage averages
+observed polymer atom recovery on mapped chains. Fixed-label chain lDDT
+includes unmapped chains as zero when a comparison exists. The next
+three columns count events across the selected assemblies.
+
+| Track | Mapping | Mapped chains | Coverage | Chain lDDT | Bad bonds | Wrong signs | Short pairs | Joint passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Protein–protein | 118/118 | 354/361 | 99.385% | 0.8536 | 78 | 0 | 2579 | 67/118 |
+| Antibody–antigen | 31/31 | 90/91 | 99.992% | 0.8911 | 27 | 1 | 36 | 16/31 |
+| Protein–peptide | 24/24 | 81/83 | 99.360% | 0.7854 | 21 | 0 | 70 | 11/24 |
+| Protein–RNA | 25/25 | 70/75 | 99.868% | 0.7653 | 8 | 0 | 1953 | 10/25 |
+| Protein–DNA | 116/119 | 403/412 | 99.731% | 0.8975 | 30 | 0 | 455 | 71/119 |
+| Protein–ligand | 277/277 | 390/392 | 99.951% | 0.9216 | 61 | 0 | 1307 | 211/277 |

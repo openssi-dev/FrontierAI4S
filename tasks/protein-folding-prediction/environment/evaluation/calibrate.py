@@ -1,5 +1,6 @@
 """Offline assembly diagnostics using gemmi, numpy and scipy. No reward gate."""
 import argparse
+import hashlib
 import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -87,13 +88,18 @@ def measure(job):
             scores = scores.with_name(native.stem + "_101_0_structure_ost.json")
         if scores and scores.is_file():
             ost = json.loads(scores.read_text())
+            if not isinstance(ost.get("chain_mapping"), dict):
+                return result
             mapping = ost["chain_mapping"]
-            coverage, local = {}, {}
+            coverage, local, mapped = {}, {}, []
             for chain, atoms in observed.items():
+                if mapping.get(chain) in predicted:
+                    mapped.append(chain)
                 other = predicted.get(mapping.get(chain), {})
                 local[chain] = chain_lddt(atoms, other)
                 coverage[chain] = len(atoms.keys() & other.keys()) / len(atoms)
-            model.update(coverage=coverage, chain_lddt=local, mapped_chains=sum(x > 0 for x in coverage.values()),
+            model.update(coverage=coverage, chain_lddt=local, mapped_chains=len(mapped),
+                         mapped_labels=mapped,
                          native_chains=len(coverage), ost_bad_bonds=len(ost["model_bad_bonds"]),
                          ost_clashes=len(ost["model_clashes"]), lddt=ost["lddt"])
     return result
@@ -110,7 +116,24 @@ def collect(root, pool, predictions=None, scores=None):
     return list(pool.map(measure, jobs))
 
 
-def summarize(validation, test):
+def success_summary(rows, limits):
+    measured = [r for r in rows if "coverage" in r and r["coverage"]]
+    coverage = [x for r in measured for x in r["coverage"].values()]
+    matched = [r["coverage"][k] for r in measured for k in r["mapped_labels"]]
+    lddt = [x for r in measured for x in r["chain_lddt"].values() if x is not None]
+    return dict(assemblies=len(rows), mapped_evaluations=len(measured),
+                polymer_chains=len(coverage), mapped_chains=len(matched),
+                coverage_on_mapped_chains=float(np.mean(matched)) if matched else None,
+                mean_atom_coverage=float(np.mean(coverage)) if coverage else None,
+                mean_chain_lddt=float(np.mean(lddt)) if lddt else None,
+                chains_with_lddt=len(lddt),
+                bad_bonds=sum(r["bad_bonds"] for r in rows),
+                wrong_hand=sum(r["wrong_hand"] for r in rows),
+                short_pairs=sum(r["contacts"] for r in rows),
+                passed=sum(all(r[k] is not None and r[k] <= v for k, v in limits.items()) for r in rows))
+
+
+def summarize(validation, test, paired=None):
     limits = {k: float(np.quantile([r["native"][k] for r in validation
                                     if r["native"][k] is not None], .95, method="higher"))
               for k in RATES}
@@ -122,6 +145,12 @@ def summarize(validation, test):
             usable = [r for r in rows if all(r[k] is not None for k in limits)]
             results[track][kind] = dict(total=len(rows), measurable=len(usable),
                 passed=sum(all(r[k] <= bound for k, bound in limits.items()) for r in usable))
+        if paired is not None and track.startswith("interface_"):
+            ids = {row[0] for row in paired["tracks"][track] if row[-1] == 1}
+            rows = [r["prediction"] for r in test if r["request"].lower() in ids and "prediction" in r]
+            if len(rows) != len(ids):
+                raise ValueError("Missing successful interface predictions")
+            results[track]["successful_assemblies"] = success_summary(rows, limits)
     return dict(limits=limits, tracks=results)
 
 
@@ -131,11 +160,17 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--predictions", type=Path)
     parser.add_argument("--scores", type=Path)
+    parser.add_argument("--paired", type=Path, help="Private paired export for this prediction run")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     with ProcessPoolExecutor(args.workers) as pool:
         val = collect(args.root / "foldbench-val", pool)
         test = collect(args.root / "foldbench-test", pool, args.predictions, args.scores)
-    summary = summarize(val, test)
+    paired = json.loads(args.paired.read_text()) if args.paired else None
+    if paired is not None:
+        manifest = args.root / "foldbench-test/suite/suite_manifest.json"
+        if hashlib.sha256(manifest.read_bytes()).hexdigest() != paired["suite_manifest_sha256"]:
+            raise ValueError("Unexpected paired suite")
+    summary = summarize(val, test, paired)
     args.output.write_text(json.dumps(dict(summary=summary, validation=val, test=test), allow_nan=False))
     print(json.dumps(summary, indent=2))

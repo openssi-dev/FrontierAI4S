@@ -34,7 +34,7 @@ of two DNA targets and have not been recalibrated.
 
 The historical leaderboard maps the trivial control to 0, the frontier reference to 0.5 and the best possible metric value to 1.
 
-Version 0.5 reports raw reward only. Recalculate each anchor from a complete replay on this release before normalizing. The historical means cannot recover group scores. See the [replay and calibration report](tests/CALIBRATION.md).
+Version 0.5 reports raw reward only. The frozen ESMFold2-Fast reference scored 0.561337 with 1,465 accepted predictions from 1,483 requests. Recalculate each anchor from a complete replay on this release before normalizing. The historical means cannot recover group scores. See the [replay and calibration report](tests/CALIBRATION.md).
 
 ## Running
 

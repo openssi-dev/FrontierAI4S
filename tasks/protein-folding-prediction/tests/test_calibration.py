@@ -36,3 +36,23 @@ class CalibrationTests(unittest.TestCase):
                       (2, "CA"): audit.gemmi.Position(4, 0, 0)}
             self.assertEqual(audit.chain_lddt(native, native), 1)
             self.assertEqual(audit.chain_lddt(native, {}), 0)
+
+    def test_success_summary_keeps_unmapped_cases_visible(self):
+        spec = importlib.util.spec_from_file_location(
+            "calibrate", Path(__file__).parents[1] / "environment/evaluation/calibrate.py")
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        baseline = dict.fromkeys(audit.RATES, 0.)
+        base = dict(baseline, bad_bonds=0, wrong_hand=0, contacts=0)
+        track = "interface_protein_protein"
+        data = [dict(request=rid, native=base, prediction=base, tracks=[track]) for rid in "abc"]
+        data[0]["prediction"] = dict(base, coverage={"A": 1., "B": 0.}, mapped_labels=["A"],
+                                     chain_lddt={"A": 1., "B": 0.})
+        pairs = {"tracks": {track: [["a", "A", "B", 1], ["a", "A", "C", 1],
+                                    ["b", "A", "B", 1], ["c", "A", "B", 0]]}}
+        summary = audit.summarize(data, data, pairs)["tracks"][track]["successful_assemblies"]
+        self.assertEqual(summary["assemblies"], 2)
+        self.assertEqual(summary["mapped_evaluations"], 1)
+        self.assertEqual(summary["mean_atom_coverage"], .5)
+        self.assertEqual(summary["coverage_on_mapped_chains"], 1.)
+        self.assertEqual(summary["mean_chain_lddt"], .5)
