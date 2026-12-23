@@ -50,7 +50,7 @@ mean across `FOLD_GROUPS`), alongside each individual track's score on `[0, 1]`:
 ## Local interface checks
 
 From the repository root, in a CPU Python environment (`CUDA_VISIBLE_DEVICES=""`)
-with PyTorch, Safetensors, PyYAML, and Biopython:
+with PyTorch, Safetensors, PyYAML, Biopython, SciPy and Gemmi 0.7.5:
 
 ```bash
 CUDA_VISIBLE_DEVICES="" TMPDIR=/tmp python -m unittest discover \
@@ -77,11 +77,11 @@ gate.
 
 - **Retention of CAPRI Acceptable Geometry (`LRMSD <= 10 Å OR iRMSD <= 4 Å`) Without `fnat >= 0.1` Relaxation**: Because continuous DockQ averages three terms, $\text{DockQ} = \frac{1}{3}\big(f_{\text{nat}} + \frac{1}{1 + (\text{iRMSD}/1.5)^2} + \frac{1}{1 + (\text{LRMSD}/8.5)^2}\big)$, superimposing or collapsing all chains onto the same volume forces every inter-chain atom pair within the contact cutoff ($f_{\text{nat}} \to 1.0$), yielding $\text{DockQ} \approx 0.33\text{–}0.36 \ge 0.23$ despite physically catastrophic steric overlap ($\text{iRMSD} \approx 15\text{ Å}$, $\text{LRMSD} \approx 30\text{ Å}$). Requiring `DockQ >= 0.23` **and** CAPRI's geometric acceptability bound (`LRMSD <= 10.0 Å` or `iRMSD <= 4.0 Å`, without an `OR fnat >= 0.1` loophole) directly enforces Basu & Wallner (2016) / Lensink et al. acceptability while eliminating chain-collapse gaming, with zero penalty to genuine docking poses (`native` oracle unchanged at `0.985`).
 - **Fixed Denominator Including Missing/Failed Targets**: Every target in `suite/targets/<track>.csv` remains in its group denominator. Omitting OOM, timeout, or stereochemically invalid mmCIF outputs would allow selective abstention on large or difficult assemblies (~7,000 tokens).
-- **Top-1 Model-Ranked Selection vs. Oracle Best-of-5**: When multiple seeds/samples are produced, `grade.py` selects strictly the single prediction with the highest model-emitted `ranking_score` per target (`track_score`), never ground-truth `max(DockQ)` or `max(lDDT)` Oracle Best-of-5 selection, because autonomous scientific deployment requires self-consistent confidence ranking without access to experimental coordinates. No extra ad-hoc clash or pLDDT gates are added beyond OpenStructure's native stereochemical/mmCIF parsing and the upstream FoldBench track criteria.
+- **Top-1 Model-Ranked Selection vs. Oracle Best-of-5**: When multiple seeds/samples are produced, `grade.py` selects strictly the single prediction with the highest model-emitted `ranking_score` per target (`track_score`), never ground-truth `max(DockQ)` or `max(lDDT)` Oracle Best-of-5 selection, because autonomous scientific deployment requires self-consistent confidence ranking without access to experimental coordinates. Apply the [physical discount](CALIBRATION.md#version-06-physical-discount) only after this selection.
 
 ### 3. Diagnostic Signals Retained in report.json
 
-While `reward.json` outputs `"score"`, `"reward"`, and the nine raw track scores, `report.json` preserves rich structural diagnostics:
+While `reward.json` outputs `"score"`, `"reward"`, and the nine adjusted track scores, `report.json` preserves rich structural diagnostics:
 - `modalities`: exact per-modality scores across the five `FOLD_GROUPS` categories.
 - `tracks`: per-track `score`, `targets`, `groups`, `finite_targets`, and `missing_or_invalid` counts across all nine FoldBench tracks.
 - `expected_predictions`, `accepted_predictions`, `missing_or_invalid_predictions`, and `invalid_predictions` (per-sample mmCIF validation diagnostics).
@@ -102,7 +102,7 @@ Positive differences favor the candidate. The tool counts strict track gains and
 reports the range of aggregate differences and strict rank reversals when dropping
 one RNA or DNA monomer target at a time. A singleton track has no such range.
 Fresh splits store the original near-duplicate groups in the suite manifest.
-Version 0.5 uses group weighting for the official reward. Within each track, average
+Since version 0.5 the verifier uses group weighting for the official reward. Within each track, average
 all target outcomes in each group, including failures, then average group means
 equally. Apply the usual modality weights to those track scores. For example,
 two successes in one group and one failure in another yield 1/2 under equal

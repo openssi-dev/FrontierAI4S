@@ -1,4 +1,4 @@
-"""Offline assembly diagnostics using gemmi, numpy and scipy. No reward gate."""
+"""Physical checks shared by the verifier and offline calibration."""
 import argparse
 import hashlib
 import json
@@ -14,24 +14,49 @@ SUGAR = ("P", "O5'", "C5'", "C4'", "C3'", "O3'")
 RATES = ("bad_bond_fraction", "wrong_hand_fraction", "contacts_per_atom")
 
 
-def inspect(path):
+PHYSICAL_FACTOR = 0.95
+
+
+def reasons(metrics):
+    if not metrics["bonds"] or not metrics["centers"]:
+        return ("unmeasurable",)
+    return tuple(key for key in ("bad_bonds", "wrong_hand", "contacts") if metrics[key])
+
+
+def screen(path):
+    try:
+        metrics, _ = inspect(path, stop_at_contact=True)
+    except (ValueError, RuntimeError, IndexError, OverflowError):
+        return ("unmeasurable",)
+    return reasons(metrics)
+
+
+def prediction_key(row):
+    return row["pdb_id"].lower(), int(row["seed"]), int(row["sample"])
+
+
+def inspect(path, *, legacy=False, stop_at_contact=False):
     model = gemmi.read_structure(str(path))[0]
     model.remove_alternative_conformations()
-    coords, chains, observed = [], [], {}
+    coords, chains, polymer, observed = [], [], [], {}
     bonds = bad = centers = wrong = 0
     for chain in model:
         for residue in chain:
             if residue.is_water():
                 continue
-            atoms = {a.name: a.pos for a in residue if not a.element.is_hydrogen and a.occ > 0}
+            info = gemmi.find_tabulated_residue(residue.name)
+            # Submitted occupancies do not establish that two sites are mutually exclusive.
+            atoms = {a.name: a.pos for a in residue
+                     if not a.element.is_hydrogen and (not legacy or a.occ > 0)}
             for name, pos in atoms.items():
                 coords.append(pos.tolist())
+                polymer.append(info.is_amino_acid() or info.is_nucleic_acid())
                 chains.append(residue.subchain or chain.name)
                 if residue.label_seq is not None:
                     observed.setdefault(residue.subchain or chain.name, {})[residue.label_seq, name] = pos
-            info = gemmi.find_tabulated_residue(residue.name)
             if info.is_amino_acid():
-                backbone, hand, sign = PROTEIN, ("CA", "N", "C", "CB"), 1
+                backbone, hand = PROTEIN, ("CA", "N", "C", "CB")
+                sign = -1 if not legacy and info.kind == gemmi.ResidueKind.AAD else 1
             elif info.is_nucleic_acid():
                 backbone, hand, sign = SUGAR, ("C4'", "C3'", "C5'", "O4'"), -1
             else:
@@ -48,8 +73,21 @@ def inspect(path):
         raise ValueError("Empty assembly")
     tree = cKDTree(coords)
     # Bound memory even for collapsed coordinates.
-    contacts = sum(i < j and chains[i] != chains[j] for i, xyz in enumerate(coords)
-                   for j in tree.query_ball_point(xyz, 1.5))
+    radius = 1.5 if legacy else 1.2
+    contacts = 0
+    for i, xyz in enumerate(coords):
+        if stop_at_contact and not polymer[i]:
+            continue
+        for j in tree.query_ball_point(xyz, radius):
+            if chains[i] == chains[j]:
+                continue
+            if stop_at_contact:
+                contacts = 1
+                break
+            if i < j and (legacy or polymer[i] or polymer[j]):
+                contacts += 1
+        if stop_at_contact and contacts:
+            break
     return dict(atoms=len(coords), bonds=bonds, bad_bonds=bad, centers=centers,
                 wrong_hand=wrong, contacts=contacts, contacts_per_atom=contacts / len(coords),
                 bad_bond_fraction=bad / bonds if bonds else None,
@@ -78,11 +116,11 @@ def chain_lddt(native, prediction):
 
 
 def measure(job):
-    native, prediction, scores, tracks = job
-    metrics, observed = inspect(native)
+    native, prediction, scores, tracks, legacy = job
+    metrics, observed = inspect(native, legacy=legacy)
     result = dict(request=native.stem, tracks=tracks, native=metrics)
     if prediction and prediction.is_file():
-        model, predicted = inspect(prediction)
+        model, predicted = inspect(prediction, legacy=legacy)
         result["prediction"] = model
         if scores and not scores.is_file():
             scores = scores.with_name(native.stem + "_101_0_structure_ost.json")
@@ -105,14 +143,14 @@ def measure(job):
     return result
 
 
-def collect(root, pool, predictions=None, scores=None):
+def collect(root, pool, predictions=None, scores=None, *, legacy=False):
     items = json.loads((root / "suite/suite_manifest.json").read_text())["requests"]
     jobs = []
     for item in items:
         rid = item["request_id"]
         jobs.append((root / "ground_truths" / (rid + ".cif"),
                      predictions and predictions / (rid + ".cif"),
-                     scores and scores / (rid + ".json"), item["tracks"]))
+                     scores and scores / (rid + ".json"), item["tracks"], legacy))
     return list(pool.map(measure, jobs))
 
 
@@ -133,10 +171,13 @@ def success_summary(rows, limits):
                 passed=sum(all(r[k] is not None and r[k] <= v for k, v in limits.items()) for r in rows))
 
 
-def summarize(validation, test, paired=None):
+def summarize(validation, test, paired=None, *, legacy=False):
     limits = {k: float(np.quantile([r["native"][k] for r in validation
                                     if r["native"][k] is not None], .95, method="higher"))
               for k in RATES}
+    if not legacy:
+        # Freeze the zero cutoffs measured on the v2 validation natives.
+        limits = dict.fromkeys(RATES, 0.)
     results = {}
     for track in sorted({t for r in test for t in r["tracks"]}):
         results[track] = {}
@@ -161,16 +202,17 @@ if __name__ == "__main__":
     parser.add_argument("--predictions", type=Path)
     parser.add_argument("--scores", type=Path)
     parser.add_argument("--paired", type=Path, help="Private paired export for this prediction run")
+    parser.add_argument("--legacy", action="store_true", help="Reproduce the historical v0.5 screen")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     with ProcessPoolExecutor(args.workers) as pool:
-        val = collect(args.root / "foldbench-val", pool)
-        test = collect(args.root / "foldbench-test", pool, args.predictions, args.scores)
+        val = collect(args.root / "foldbench-val", pool, legacy=args.legacy)
+        test = collect(args.root / "foldbench-test", pool, args.predictions, args.scores, legacy=args.legacy)
     paired = json.loads(args.paired.read_text()) if args.paired else None
     if paired is not None:
         manifest = args.root / "foldbench-test/suite/suite_manifest.json"
         if hashlib.sha256(manifest.read_bytes()).hexdigest() != paired["suite_manifest_sha256"]:
             raise ValueError("Unexpected paired suite")
-    summary = summarize(val, test, paired)
+    summary = summarize(val, test, paired, legacy=args.legacy)
     args.output.write_text(json.dumps(dict(summary=summary, validation=val, test=test), allow_nan=False))
     print(json.dumps(summary, indent=2))

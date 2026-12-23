@@ -60,7 +60,7 @@ drop missing values. It reports nine scores on a 0–1 scale:
 - Five protein/protein-or-nucleic-acid interface tracks: fraction with DockQ >= 0.23 and CAPRI
   acceptable geometry (ligand RMSD <= 10 Å or interface RMSD <= 4 Å). The upstream summary uses
   DockQ alone; `python3 /workspace/evaluation/track_scores.py SCORING_TARGETS_DIR RAW_DIR SUITE_MANIFEST_JSON` applies
-  the verifier's rules to the raw scorer CSVs. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
+  the verifier's rules to the raw scorer CSVs. After model-ranked selection, multiply each target score by 0.95 once if its selected assembly triggers the physical screen. Missing or invalid predictions still score zero. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
 - Protein-ligand: fraction with RMSD < 2 Å and lDDT-PLI > 0.8.
 
 Use the five-modality mean defined in the contract for ranking. Keep coverage and
@@ -77,6 +77,7 @@ are counted separately because experimental structures can be incomplete.
 
 Compare the native and predicted counts of interchain heavy-atom pairs within 1.5 Å
 and N–CA or CA–C distances outside 1–2 Å. These are descriptive screens. They do
-not check chirality, all bond types or missing experimental atoms. No threshold affects
-reward. Before adopting any gate, measure false rejections and rescore native structures
-and reference predictions by track with the same scorer.
+not check chirality, all bond types or missing experimental atoms. For reward, `track_scores.py` requires accessible prediction files at the paths
+in the trusted evaluator CSVs. It uses the separate `calibrate.py` screen
+described in the contract. Pass `--legacy` to the calibration CLI only to
+reproduce the historical descriptive checks.

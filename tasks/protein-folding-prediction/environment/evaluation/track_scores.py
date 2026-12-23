@@ -53,7 +53,7 @@ def success(track, row):
     return float(value is not None and DOCKQ_SUCCESS <= value <= 1 and capri_acceptable_geometry(row))
 
 
-def track_score(track, targets, raw, groups=None):
+def track_score(track, targets, raw, groups=None, *, factor_for=None):
     expected = {target_key(track, row) for row in targets}
     if len(expected) != len(targets) or not targets:
         raise ValueError(f"Empty or duplicate target rows: {track}")
@@ -66,7 +66,10 @@ def track_score(track, targets, raw, groups=None):
     grouped = {}
     for key in expected:
         label = groups[key[0]] if groups is not None else key
-        grouped.setdefault(label, []).append(success(track, selected[key]) if key in selected else 0)
+        value = success(track, selected[key]) if key in selected else 0
+        if value and factor_for is not None:
+            value *= factor_for(selected[key])
+        grouped.setdefault(label, []).append(value)
     return sum(sum(v) / len(v) for v in grouped.values()) / len(grouped)
 
 
@@ -75,12 +78,24 @@ def main():
     manifest = Path(sys.argv[3]) if len(sys.argv) > 3 else targets_dir.parent / "suite_manifest.json"
     groups = json.loads(manifest.read_text())["near_duplicate_groups"]
     groups = {k.lower(): v for k, v in groups.items()}
+    import calibrate
+    factors = {}
+
+    def factor_for(row):
+        key = calibrate.prediction_key(row)
+        if key not in factors:
+            path = Path(row["prediction_path"])
+            if not path.is_file():
+                raise ValueError("Expected local prediction paths in the trusted FoldBench CSVs")
+            factors[key] = calibrate.PHYSICAL_FACTOR if calibrate.screen(path) else 1.
+        return factors[key]
+
     scores = {}
     for path in sorted(targets_dir.glob("*.csv")):
         track = path.stem
         raw_path = raw_dir / f"{track}_{'dockqv2' if track in NA_TRACKS else 'ost'}.csv"
         raw = list(csv.DictReader(raw_path.open())) if raw_path.exists() else []
-        scores[track] = track_score(track, list(csv.DictReader(path.open())), raw, groups)
+        scores[track] = track_score(track, list(csv.DictReader(path.open())), raw, groups, factor_for=factor_for)
     print(json.dumps(scores, indent=2))
 
 

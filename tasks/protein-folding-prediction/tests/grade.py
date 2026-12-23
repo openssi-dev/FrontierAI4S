@@ -3,6 +3,7 @@
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import math
@@ -427,7 +428,18 @@ def capri_acceptable_geometry(row):
             or (irmsd is not None and 0 <= irmsd <= CAPRI_IRMSD))
 
 
-def track_score(track, targets, raw, *, groups=None, contributions=None):
+def physical_module():
+    # The verifier image places the same module next to the grader.
+    path = Path(__file__).with_name("calibrate.py")
+    if not path.exists():
+        path = path.parent.parent / "environment/evaluation/calibrate.py"
+    spec = importlib.util.spec_from_file_location("physical_checks", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def track_score(track, targets, raw, *, groups=None, contributions=None, flags=None, factor=None):
     expected = {target_key(track, row) for row in targets}
     if len(expected) != len(targets) or not targets:
         raise ValueError(f"Empty or duplicate target rows: {track}")
@@ -440,6 +452,8 @@ def track_score(track, targets, raw, *, groups=None, contributions=None):
         if key not in selected or ranking > number(selected[key]["ranking_score"]):
             selected[key] = row
     by_group = {}
+    original = {}
+    flagged = 0
     total, finite_count = 0.0, 0
     for key in expected:
         row = selected.get(key, {})
@@ -455,12 +469,21 @@ def track_score(track, targets, raw, *, groups=None, contributions=None):
             value = number(row.get("dockq_score", row.get("dockq")))
             valid = value is not None and 0 <= value <= 1
             points = int(valid and value >= DOCKQ_SUCCESS and capri_acceptable_geometry(row))
-        by_group.setdefault(groups[key[0]] if groups is not None else key, []).append(points)
+        group = groups[key[0]] if groups is not None else key
+        original.setdefault(group, []).append(points)
+        if flags is not None and row:
+            identity = (key[0], int(row["seed"]), int(row["sample"]))
+            if flags[identity]:
+                flagged += 1
+                points *= factor
+        by_group.setdefault(group, []).append(points)
         total += points
         if contributions is not None:
             contributions[key] = points
         finite_count += int(valid)
     return {"score": mean(mean(values) for values in by_group.values()),
+            "unadjusted_score": mean(mean(values) for values in original.values()),
+            "flagged_rows": flagged,
             "groups": len(by_group), "targets": len(targets),
             "effective_denominator": len(by_group) * min(map(len, by_group.values())),
             "target_weighted_score": total / len(targets),
@@ -682,13 +705,23 @@ def _score_accepted_predictions(
             or any(label not in groups or groups[label] != label for label in groups.values())):
         raise ValueError("Incomplete or noncanonical near-duplicate group map")
     groups = {rid.lower(): label for rid, label in groups.items()}
+    physical = physical_module()
+    flags = {physical.prediction_key(row): physical.screen(row["prediction_path"]) for row in accepted}
+    report["physical_screen"] = {
+        "factor": physical.PHYSICAL_FACTOR,
+        "checked_predictions": len(flags),
+        "flagged_predictions": sum(bool(x) for x in flags.values()),
+        "reasons": {reason: sum(reason in x for x in flags.values())
+                    for reason in sorted({reason for x in flags.values() for reason in x})},
+    }
     paired = {}
     for track, rows in targets.items():
         suffix = "dockqv2" if track in NA_TRACKS else "ost"
         raw = algorithm / "raw" / f"{track}_{suffix}.csv"
         points = {}
         metrics = track_score(track, rows, read_csv(raw) if raw.is_file() else [],
-                              groups=groups, contributions=points)
+                              groups=groups, contributions=points, flags=flags,
+                              factor=physical.PHYSICAL_FACTOR)
         metrics["assemblies"] = len({key[0] for key in points})
         report["tracks"][track] = metrics
         if paired_scores is not None:
@@ -696,7 +729,8 @@ def _score_accepted_predictions(
     if paired_scores is not None:
         write_json(paired_scores, {
             "suite_manifest_sha256": suite_sha,
-            "grader_sha256": sha256_file(Path(__file__)),
+            "grader_sha256": hashlib.sha256(
+                Path(__file__).read_bytes() + Path(physical.__file__).read_bytes()).hexdigest(),
             "tracks": paired,
             "near_duplicate_groups": groups,
         })
@@ -706,10 +740,12 @@ def _score_accepted_predictions(
     targets_only = {name: row["target_weighted_score"] for name, row in report["tracks"].items()}
     report["target_weighted_score"] = aggregate_modalities(targets_only)[0]
     report["modalities"] = modalities
+    report["unadjusted_score"] = aggregate_modalities(
+        {track: row["unadjusted_score"] for track, row in report["tracks"].items()})[0]
     report["score"] = overall_score
     report["reward"] = overall_score
     report["reward_definition"] = (
-        "v2 equal means over targets within group, groups within track, "
+        "Apply the physical factor once per flagged target, then average targets within group, groups within track, "
         "tracks within modality and present modalities"
     )
     write_json(output / "report.json", report)

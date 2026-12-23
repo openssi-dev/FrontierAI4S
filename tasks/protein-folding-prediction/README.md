@@ -18,7 +18,7 @@ The prepared release is hosted on [Hugging Face](https://huggingface.co/datasets
 
 ## Evaluation
 
-FoldBench measures local structural accuracy for monomers and the fraction of successful predictions for interfaces. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership. The verifier averages track scores within each of five groups, then gives each group equal weight. The groups are protein monomers, nucleic-acid monomers, protein interfaces, protein–nucleic acid complexes and protein–ligand complexes. Higher scores are better.
+FoldBench measures local structural accuracy for monomers and the fraction of successful predictions for interfaces. After model-ranked selection, multiply each target score by 0.95 once if its selected assembly triggers the physical screen. Missing or invalid predictions still score zero. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership. The verifier averages track scores within each of five groups, then gives each group equal weight. The groups are protein monomers, nucleic-acid monomers, protein interfaces, protein–nucleic acid complexes and protein–ligand complexes. Higher scores are better.
 
 The verifier runs the submitted inference package on the held-out requests without access to native structures. A separate container checks the prediction files and scores them with the pinned FoldBench tools. Missing or invalid predictions count as zero.
 
@@ -34,7 +34,7 @@ of two DNA targets and have not been recalibrated.
 
 The historical leaderboard maps the trivial control to 0, the frontier reference to 0.5 and the best possible metric value to 1.
 
-Version 0.5 reports raw reward only. The frozen ESMFold2-Fast reference scored 0.561337 with 1,465 accepted predictions from 1,483 requests. Recalculate each anchor from a complete replay on this release before normalizing. The historical means cannot recover group scores. See the [replay and calibration report](tests/CALIBRATION.md).
+Version 0.6 reports raw reward only. The frozen ESMFold2-Fast reference scored 0.551774 (0.561337 before the physical discount) with 1,465 accepted predictions from 1,483 requests. Recalculate each anchor from a complete replay on this release before normalizing. The historical means cannot recover group scores. See the [replay and calibration report](tests/CALIBRATION.md).
 
 ## Running
 

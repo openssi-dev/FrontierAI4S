@@ -139,7 +139,24 @@ interface RMSD ≤ 4 Å. Chains collapsed onto each other recover every native c
 DockQ alone; they do not pass this rule. A protein–ligand target succeeds when ligand RMSD < 2.0 Å
 and lDDT-PLI > 0.8.
 
-Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
+After model-ranked selection, multiply each target score by 0.95 once if its selected assembly triggers the physical screen. Missing or invalid predictions still score zero. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
+
+The physical screen checks the first model and first conformer. It skips
+waters and hydrogens and counts submitted sites irrespective of occupancy.
+It flags any of the following conditions.
+
+- A heavy-atom pair across distinct label asymmetry IDs at most 1.2 Å apart
+  with at least one amino acid or nucleotide residue.
+- An observed intra-residue backbone bond outside 1–2 Å along N–CA–C–O
+  or P–O5′–C5′–C4′–C3′–O3′.
+- An inverted or degenerate signed volume at a CA or C4′ center, accounting
+  for tabulated D-amino acids.
+- Unreadable geometry or no measurable backbone bonds or chiral centers.
+
+This is an assembly-level diagnostic. Every target scored from that assembly
+shares the flag. A second violation does not compound the discount. See
+`report.json` for the original group-weighted `unadjusted_score`, per-track
+`flagged_rows` and `physical_screen` counts.
 
 Both `score` and `reward` in `reward.json` equal the **5-modality equal-weighted mean** across
 FoldBench's five biomolecular interaction classes (`FOLD_GROUPS`), averaging tracks within each

@@ -112,7 +112,7 @@ never needs the ESMC checkpoint.
 
 ### Split sensitivity
 
-Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
+After model-ranked selection, multiply each target score by 0.95 once if its selected assembly triggers the physical screen. Missing or invalid predictions still score zero. Within each track, average target rows in each near-duplicate group (including zeros for missing predictions), then average the group means equally. The suite manifest fixes group membership.
 
 The maximum change is the track weight divided by the number of groups
 and the size of the smallest group in the track. A single DNA group now

@@ -102,6 +102,22 @@ class TaskTests(unittest.TestCase):
                 self.assertEqual(result["effective_denominator"], 2)
                 self.assertEqual(dev.track_score(track, rows, raw, groups), 0.5)
 
+    def test_physical_factor_follows_top_sample_once_before_group_mean(self):
+        targets = [dict(pdb_id=x, chain_id="A") for x in "abc"]
+        raw = [dict(row, seed=101, sample=i, ranking_score=i, lddt=1)
+               for row in targets for i in range(2)]
+        groups = {"a": "a", "b": "a", "c": "c"}
+        flags = {(x, 101, i): () for x in "abc" for i in range(2)}
+        flags["a", 101, 1] = ("contacts", "bad_bonds")
+        flags["c", 101, 0] = ("contacts",)
+        points = {}
+        result = grade.track_score("monomer_rna", targets, raw, groups=groups,
+                                   contributions=points, flags=flags, factor=.95)
+        self.assertEqual(result["unadjusted_score"], 1)
+        self.assertEqual(result["flagged_rows"], 1)
+        self.assertEqual(points, {("a", "A"): .95, ("b", "A"): 1, ("c", "A"): 1})
+        self.assertAlmostEqual(result["score"], .9875)
+
     def suite(self):
         suite = self.root / "suite"
         (suite / "requests").mkdir(parents=True)
@@ -210,7 +226,9 @@ class TaskTests(unittest.TestCase):
         for source in ("Protenix", "OpenDDE", "dplm"):
             self.assertIn(source, development)
         self.assertIn('git init "/opt/references/$1"', development)
-        self.assertIn("COPY . /tests", (TASK / "tests/Dockerfile").read_text())
+        verifier = (TASK / "tests/Dockerfile").read_text()
+        self.assertIn("COPY tests/ /tests/", verifier)
+        self.assertIn("COPY environment/evaluation/calibrate.py /tests/", verifier)
 
     def test_runnable_50m_starter_is_primary_and_from_scratch(self):
         starter = TASK / "environment/baseline/starter"
@@ -552,7 +570,7 @@ class TaskTests(unittest.TestCase):
         def score_or_run(command, **kwargs):
             if command[0] == "/opt/foldbench-env/bin/python":
                 csv_file(output / "evaluation/submission/raw/monomer_protein_ost.csv", [
-                    dict(pdb_id="brand-new-id", chain_id="A", ranking_score="0", lddt="0.75")
+                    dict(pdb_id="brand-new-id", chain_id="A", seed=7, sample=0, ranking_score="0", lddt="0.75")
                 ])
                 return subprocess.CompletedProcess(command, 0)
             return real_run(command, **kwargs)
@@ -563,7 +581,7 @@ class TaskTests(unittest.TestCase):
             grade.run(args)
         self.assertEqual(
             json.loads((output / "reward.json").read_text()),
-            {"reward": 0.75, "score": 0.75, "monomer_protein": 0.75},
+            dict.fromkeys(("reward", "score", "monomer_protein"), 0.75 * 0.95),
         )
         self.assertFalse(json.loads((output / "report.json").read_text())["label_isolated_sandbox"])
 

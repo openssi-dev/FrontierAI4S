@@ -1,6 +1,71 @@
 # FoldBench v2 reference measurements
 
-## What can be compared
+## Version 0.6 physical discount
+
+On the same pinned v2 release, apply a single 5% relative discount to
+each scored target whose selected prediction is flagged. Keep zero rows
+and the original grouping. The 5% cap is a policy choice to limit the cost
+of ambiguous local defects. It is not an estimated probability of physical
+impossibility. The screen covers selected severe defects only. For example,
+omitting one chain can leave enough measurable geometry to pass.
+
+| Replay | No discount | 5% discount | Zero every flagged row |
+| --- | ---: | ---: | ---: |
+| Native self-comparison | 0.989793 | 0.989540 | 0.984743 |
+| ESMFold2-Fast | 0.561337 | 0.551774 | 0.370080 |
+
+### Why the original screen flagged 63 natives
+
+Among 1,483 experimental assemblies, 57 exceeded the short-contact limit
+and seven had unexpected stereochemistry, with one overlap. None failed
+the broad bond-length check. Among the 57, 31 included ASN ND2–NAG C1
+contacts consistent with glycosylation. The original screen also counted
+overlapping partial-occupancy sites, including alternative solvent and
+ligand placements. All seven stereochemistry cases included D-amino acids.
+
+The revised screen checks the expected sign for Gemmi D-amino acids,
+retains the broad bond bounds and restricts short contacts to pairs
+within 1.2 Å across label asymmetry IDs involving an amino acid or
+nucleotide. This conservative distance proxy avoids ordinary glycosidic
+and peptide bond lengths. It cannot infer every covalent link. Submitted
+occupancy cannot suppress a clash. The 74 validation natives had zero
+events on each revised measure. The official cutoffs are frozen at zero.
+
+On the test set 54 old flags cleared, nine persisted and one new case
+appeared. Eight assemblies retained short contacts (8QJK, 8SCR, 8EB5,
+8S9M, 8CJD, 8PE3, 8E8E and 8IPG), and two had residual unexpected
+signs (8XGO and 8XGU). Overall 10/1,483 (0.67%) triggered. This aggregate
+rate need not hold per track or on future data. The test failures informed
+the fix. In a separate check, 0/250 additional nucleic acid first assemblies
+triggered. These were cached RCSB structures from monomer screening with
+benchmark PDB IDs excluded, not an independent sample of all nine tracks.
+[Control IDs and decompressed mmCIF checksums](geometry_controls.csv)
+allow replay with `calibrate.screen` on each first assembly.
+
+ESMFold2-Fast triggered on 510/1,465 accepted predictions. The overlapping
+counts were 302 with bond outliers, seven with unexpected signs and 338
+with severe short contacts. The protocol compares cached predictions and
+pinned FoldBench rows. No new training or model selection was performed.
+
+| Track | Native flags / assemblies | Fast flags / predictions | Fast adjusted score |
+| --- | ---: | ---: | ---: |
+| interface_antibody_antigen | 0/103 | 69/103 | 0.344184 |
+| interface_protein_dna | 3/180 | 81/180 | 0.560341 |
+| interface_protein_ligand | 1/544 | 133/531 | 0.446905 |
+| interface_protein_peptide | 2/41 | 29/41 | 0.635892 |
+| interface_protein_protein | 2/229 | 108/225 | 0.501620 |
+| interface_protein_rna | 2/39 | 21/39 | 0.549206 |
+| monomer_dna | 0/14 | 7/14 | 0.403842 |
+| monomer_protein | 1/324 | 63/322 | 0.822667 |
+| monomer_rna | 0/45 | 20/45 | 0.477412 |
+
+## Historical version 0.5 measurements
+
+All remaining tables use the previous protocol. To reproduce the old
+physical statistics add `--legacy` to the calibration command. The raw
+group means are available as `unadjusted_score` in current reports.
+
+### What can be compared
 
 Version 0.5 uses the [v2 data](https://huggingface.co/datasets/openssi-dev/frontierai4s-protein-folding-prediction/tree/571268f156966da975ad0453731966beb3c90225).
 The primary metric is raw group-weighted reward. Keep the historical leaderboard

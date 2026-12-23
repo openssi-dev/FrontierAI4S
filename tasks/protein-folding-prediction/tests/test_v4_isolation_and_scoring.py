@@ -303,6 +303,7 @@ class V4IsolationAndScoringTests(unittest.TestCase):
                             "irmsd": "2.1",
                             "lrmsd": "5.5",
                         }
+                    row.update(seed=101, sample=0)
                     write_csv(eval_raw / f"{track}_{suffix}.csv", [row])
                 return subprocess.CompletedProcess(command, 0)
             return real_run(command, **kwargs)

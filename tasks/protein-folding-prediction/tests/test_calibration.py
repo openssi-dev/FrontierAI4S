@@ -56,3 +56,29 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual(summary["mean_atom_coverage"], .5)
         self.assertEqual(summary["coverage_on_mapped_chains"], 1.)
         self.assertEqual(summary["mean_chain_lddt"], .5)
+
+    def test_d_amino_acids_and_short_interchain_contacts(self):
+        spec = importlib.util.spec_from_file_location(
+            "calibrate", Path(__file__).parents[1] / "environment/evaluation/calibrate.py")
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "protein.pdb"
+
+            def make(residue, distance, occupancy=1):
+                atoms = [("N", 1.4, 0, 0), ("CA", 0, 0, 0),
+                         ("C", 0, 1.5, 0), ("CB", 0, 0, -1.4)]
+                lines = [f"ATOM  {i:5d} {atom:^4s} {residue} A   1    "
+                         f"{x:8.3f}{y:8.3f}{z:8.3f}  1.00 20.00          {atom[0]:>2}"
+                         for i, (atom, x, y, z) in enumerate(atoms, 1)]
+                lines.append(f"HETATM    5  C1  NAG B   2    {1.4+distance:8.3f}   0.000   0.000"
+                             f"{occupancy:6.2f} 20.00           C")
+                path.write_text("\n".join(lines) + "\nEND\n")
+                return audit.screen(path)
+
+            self.assertEqual(make("DAL", 1.44), ())
+            old = audit.inspect(path, legacy=True)[0]
+            self.assertEqual((old["contacts"], old["wrong_hand"]), (1, 1))
+            self.assertEqual(make("ALA", 1.44), ("wrong_hand",))
+            self.assertEqual(make("DAL", .6, 0), ("contacts",))
+            self.assertEqual(make("DAL", .6, 1), ("contacts",))
