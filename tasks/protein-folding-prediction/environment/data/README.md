@@ -93,7 +93,7 @@ sees. `/workspace/data/foldbench/suite` holds the validation part: 74 coordinate
 requests and 108 target rows, a few examples of every track (ten for most tracks, two or three for
 the DNA and RNA monomers).
 `/workspace/data/foldbench/ground_truths` contains their native mmCIFs. They are for development
-analysis, evaluation and model selection, not training. The test part (1,448 assemblies, 1,715
+analysis, evaluation and model selection, not training. The test part (1,446 assemblies, 1,713
 target rows) is what the verifier scores; it is not in this workspace.
 
 The split keeps related assemblies on one side: assemblies from the same PDB entry, or with an
@@ -121,7 +121,7 @@ changes from 0 to 1 and all others stay fixed.
 | --- | ---: | ---: | ---: | ---: |
 | monomer_protein | 10 / 10 | 324 / 324 | 1/5 | 0.000617 |
 | monomer_rna | 3 / 3 | 12 / 12 | 1/10 | 0.008333 |
-| monomer_dna | 2 / 2 | 12 / 12 | 1/10 | 0.008333 |
+| monomer_dna | 2 / 2 | 10 / 10 | 1/10 | 0.010000 |
 | interface_protein_protein | 18 / 10 | 261 / 229 | 1/15 | 0.000255 |
 | interface_antibody_antigen | 17 / 10 | 155 / 103 | 1/15 | 0.000430 |
 | interface_protein_peptide | 10 / 10 | 41 / 41 | 1/15 | 0.001626 |
@@ -129,5 +129,5 @@ changes from 0 to 1 and all others stay fixed.
 | interface_protein_dna | 19 / 10 | 311 / 180 | 1/10 | 0.000322 |
 | interface_protein_ligand | 10 / 10 | 548 / 544 | 1/5 | 0.000365 |
 
-A single test RNA or DNA monomer has about 33 times the leverage of one protein–protein
-interface row. Treat small validation differences with particular caution.
+After removing two DNA monomers with full-length training matches, one test DNA row
+has about 39 times the leverage of a protein–protein interface row. For RNA the ratio is 33. Treat small validation differences with particular caution.

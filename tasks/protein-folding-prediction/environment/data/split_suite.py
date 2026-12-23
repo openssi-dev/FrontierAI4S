@@ -15,6 +15,7 @@ chains are identical or similar (Jaccard similarity of k-mer sets at least 0.3; 
 6 for RNA/DNA; k-mers shared by more than 50 sequences are ignored as low-complexity). Groups are
 taken in a seeded hash order, and a group joins validation only while every track it touches is
 below its quota, min(max_per_track, ceil(fraction x assemblies in that track)); the rest is test.
+After assignment, omit known training duplicates from both outputs without refilling quotas.
 The validation part is a small set of examples per track, for seeing what each track asks and
 checking a package end to end; the test part is what the verifier scores. The split is a pure
 function of the suite and the seed.
@@ -33,6 +34,9 @@ from pathlib import Path
 POLYMERS = {"protein": 5, "rna": 6, "dna": 6}
 SIMILARITY = 0.3
 COMMON_KMER = 50
+
+# Full-length DNA matches to FoldingTrain-100K entries 6XT7 and 6PNK, respectively.
+TRAINING_DUPLICATES = {"8g2n-assembly1", "8twh-assembly1"}
 
 
 def sha256_text(text: str) -> str:
@@ -175,10 +179,15 @@ def main() -> None:
     manifest, requests = load_requests(source / "suite")
     source_sha = hashlib.sha256((source / "suite" / "suite_manifest.json").read_bytes()).hexdigest()
     groups = groups_of(manifest, requests)
-    group_ids = {rid: min(group) for group in groups for rid in group}
     validation = assign(manifest, groups, args.validation_fraction, args.seed, args.max_per_track)
-    test = {item["request_id"] for item in manifest["requests"]} - validation
-    report = {"groups": len(groups), "largest_group": max(len(g) for g in groups)}
+    # Preserve the frozen assignment, then label only surviving group members.
+    excluded = TRAINING_DUPLICATES.intersection(requests)
+    validation -= excluded
+    test = set(requests) - validation - excluded
+    groups = [remaining for group in groups if (remaining := sorted(set(group) - excluded))]
+    group_ids = {rid: group[0] for group in groups for rid in group}
+    report = {"groups": len(groups), "largest_group": max(map(len, groups), default=0),
+              "excluded_training_duplicates": sorted(excluded)}
     for name, keep in (("validation", validation), ("test", test)):
         dest = args.output_root / ("foldbench-val" if name == "validation" else "foldbench-test")
         report[name] = write_part(source, dest, manifest, requests, keep, name,

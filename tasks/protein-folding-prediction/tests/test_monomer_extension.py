@@ -46,6 +46,22 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(len(panel), total)
             self.assertEqual(sum(int(r["representative"]) for r in panel), priority)
 
+    def test_stale_base_requires_resplitting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("test", "val"):
+                suite = root / f"foldbench-{name}/suite"
+                suite.mkdir(parents=True)
+                items = []
+                if name == "test":
+                    items.append({"request_id": "8twh-assembly1", "path": "request.json"})
+                    (suite / "request.json").write_text("{}")
+                (suite / "suite_manifest.json").write_text(json.dumps({
+                    "requests": items, "split": {"name": name}}))
+            with self.assertRaisesRegex(ValueError, "training duplicates"):
+                extension.build(root / "output", [], None, root)
+            self.assertFalse((root / "output").exists())
+
     def test_offline_build_and_group_report(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

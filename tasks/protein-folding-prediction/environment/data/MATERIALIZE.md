@@ -32,6 +32,22 @@ Publication includes neither ESMC-6B weights nor unquantized feature masters,
 MSA payloads, credentials or experiment artifacts. The model weights under
 `models/` remain ESMFold2-Fast **reference-only** data under the rules above.
 
+## Removing training duplicates
+
+After the original split assignment, omit DNA monomers 8G2N and 8TWH from the
+derived suites. Their sequences match training entries 6XT7 and 6PNK. This keeps
+the original validation assignments and leaves the pinned archive unchanged.
+For an existing installation, regenerate both derived folders before extending
+the test suite. The command replaces those folders, so use a fresh output root
+if you have custom splits.
+
+```sh
+python3 split_suite.py "$DATA_ROOT/foldbench" "$DATA_ROOT"
+```
+
+See the [DNA review and reference replay](MONOMER_RESULTS.md) for remaining
+similarity flags and sensitivity to exclusion.
+
 ## Optional nucleic acid monomer experiment
 
 Use Python 3.10+ with Biopython 1.85. From this directory, choose a fresh output for
@@ -54,9 +70,9 @@ bytes. A changed archive requires review before updating the pin.
 
 | Panel | Added RNA / DNA | Test RNA / DNA | Test groups RNA / DNA | Total RNA / DNA including validation |
 | --- | ---: | ---: | ---: | ---: |
-| Original | 0 / 0 | 12 / 12 | 11 / 3 | 15 / 14 |
-| Representatives | 22 / 3 | 34 / 15 | 33 / 6 | 37 / 17 |
-| Expanded | 33 / 4 | 45 / 16 | 33 / 6 | 48 / 18 |
+| Clean base | 0 / 0 | 12 / 10 | 11 / 3 | 15 / 12 |
+| Representatives | 22 / 3 | 34 / 13 | 33 / 6 | 37 / 15 |
+| Expanded | 33 / 4 | 45 / 14 | 33 / 6 | 48 / 16 |
 
 The expanded panel includes the representatives. Do not concatenate the two.
 The public candidate list is for research and baseline replay. Keep results
@@ -82,6 +98,6 @@ flag selects the best resolution in each remaining group, breaking ties by ID.
 
 This proxy retained 14 of 15 original RNA sequences and 8 of 14 DNA sequences
 in a historical backtest. A search miss cannot certify low homology. Before
-promotion, verify the training inventory, exact tokenization, modified residues,
-native self-scores and matched reference replays. Neither panel changes the
+promotion, review exact tokenization, modified residues and the remaining
+training similarities, then recalibrate leaderboard references. Neither panel changes the
 pinned release or default materialization.

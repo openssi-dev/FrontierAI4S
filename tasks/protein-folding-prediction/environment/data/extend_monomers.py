@@ -13,7 +13,7 @@ from urllib.request import urlopen
 
 from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 
-from split_suite import groups_of, load_requests
+from split_suite import TRAINING_DUPLICATES, groups_of, load_requests
 
 
 def read_structure(row, cache):
@@ -64,6 +64,8 @@ def build(output, rows, cache, base=None):
         _, validation = load_requests(base / "foldbench-val/suite")
         if manifest["split"]["name"] != "test" or set(validation) & set(requests):
             raise ValueError("Expected disjoint test and validation suites")
+        if TRAINING_DUPLICATES.intersection(requests.keys() | validation.keys()):
+            raise ValueError("Base includes training duplicates. Regenerate both splits with split_suite.py")
         shutil.copytree(base / "foldbench-test", output)
     else:
         manifest = {"requests": [], "contains_ground_truth_coordinates": False,
@@ -79,7 +81,7 @@ def build(output, rows, cache, base=None):
     added = {}
     for row in rows:
         rid = row["pdb"].lower() + "-assembly1"
-        if rid in original or rid in added:
+        if rid in original or rid in added or rid in TRAINING_DUPLICATES:
             raise ValueError(f"Duplicate assembly {rid}")
         track = "monomer_" + row["kind"]
         data = read_structure(row, cache)
