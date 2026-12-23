@@ -1,0 +1,108 @@
+{
+  "snapshot": "2026-11-18T0026Z",
+  "url": "https://openssi.dev/frontier-ai4s/data/ssi.js",
+  "sha256": "bcf47e3ac3b78c3e8596323e3d194fd0fb29bf55c8d3adbd56e7476dde579de0",
+  "trivial": 0.00020101677056788558,
+  "frontier": 0.6126023837200013,
+  "tasks": {
+    "fluorescence": {
+      "split": "test",
+      "size": 27217,
+      "metric": "spearman",
+      "value": 0.698,
+      "evidence": "unknown",
+      "candidate": null,
+      "source": null
+    },
+    "stability": {
+      "split": "test",
+      "size": 12851,
+      "metric": "spearman",
+      "value": 0.86,
+      "evidence": "reported",
+      "candidate": "LoMuS full, esm2_t33_650M_UR50D",
+      "source": "LoMuS Fig. 4A"
+    },
+    "beta_lactamase": {
+      "split": "test",
+      "size": 520,
+      "metric": "spearman",
+      "value": 0.912,
+      "evidence": "reported",
+      "candidate": "RankFlow, ESM-2 + ESM-IF",
+      "source": "RankFlow Table 1"
+    },
+    "solubility": {
+      "split": "test",
+      "size": 1999,
+      "metric": "balanced_accuracy",
+      "value": 0.815,
+      "evidence": "converted",
+      "candidate": "MiLaSol",
+      "source": "MiLaSol Table 2"
+    },
+    "subcellular_localization": {
+      "split": "test",
+      "size": 2773,
+      "metric": "balanced_accuracy",
+      "value": 0.659,
+      "evidence": "converted",
+      "candidate": "LA (ProtT5)",
+      "source": "Light Attention Fig. 3"
+    },
+    "binary_localization": {
+      "split": "test",
+      "size": 1749,
+      "metric": "balanced_accuracy",
+      "value": 0.9165,
+      "evidence": "converted",
+      "candidate": "DeepLoc membrane classifier",
+      "source": "DeepLoc Table 6"
+    },
+    "fold": {
+      "split": "test_fold_holdout",
+      "size": 718,
+      "metric": "balanced_accuracy",
+      "value": 0.1956,
+      "evidence": "unknown",
+      "candidate": null,
+      "source": null
+    },
+    "secondary_structure": {
+      "split": "cb513",
+      "size": 513,
+      "metric": "accuracy",
+      "value": 0.896,
+      "evidence": "reported",
+      "candidate": "ESM3-open frozen probe",
+      "source": "HyPLM Tables 4 and 7"
+    },
+    "yeast_ppi": {
+      "split": "test",
+      "size": 394,
+      "metric": "balanced_accuracy",
+      "value": 0.6333,
+      "evidence": "unknown",
+      "candidate": null,
+      "source": null
+    },
+    "human_ppi": {
+      "split": "test",
+      "size": 237,
+      "metric": "balanced_accuracy",
+      "value": 0.8149,
+      "evidence": "unknown",
+      "candidate": null,
+      "source": null
+    },
+    "ppi_affinity": {
+      "split": "test",
+      "size": 326,
+      "metric": "rmse",
+      "value": 1.732,
+      "evidence": "reported",
+      "candidate": "CNN + Contact",
+      "source": "PEER Table 4"
+    }
+  }
+}
