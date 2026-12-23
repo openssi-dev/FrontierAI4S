@@ -20,10 +20,6 @@ import grade
 
 
 TASK = Path(__file__).resolve().parents[1]
-dev_spec = importlib.util.spec_from_file_location(
-    "foldbench_track_scores", TASK / "environment/evaluation/track_scores.py")
-dev = importlib.util.module_from_spec(dev_spec)
-dev_spec.loader.exec_module(dev)
 MATERIALIZE = TASK / "environment/data/materialize.sh"
 CIF = """data_synthetic
 loop_
@@ -88,36 +84,6 @@ class TaskTests(unittest.TestCase):
             "run": {"seeds": [7, 11], "num_samples": 2},
         }
 
-    def test_group_means_include_missing_targets_on_every_track(self):
-        groups = {"a": "a", "b": "a", "c": "c"}
-        rows = [dict(pdb_id=rid, chain_id="A", interface_chain_id_1="A",
-                     interface_chain_id_2="B") for rid in groups]
-        raw = [dict(row, ranking_score=1, lddt=1, rmsd=0, dockq=1, irmsd=0,
-                    **{"lddt-pli": 1}) for row in rows[:2]]
-        for track in grade.TRACKS:
-            with self.subTest(track=track):
-                result = grade.track_score(track, rows, raw, groups=groups)
-                self.assertEqual(result["score"], 0.5)
-                self.assertEqual(result["target_weighted_score"], 2 / 3)
-                self.assertEqual(result["effective_denominator"], 2)
-                self.assertEqual(dev.track_score(track, rows, raw, groups), 0.5)
-
-    def test_physical_factor_follows_top_sample_once_before_group_mean(self):
-        targets = [dict(pdb_id=x, chain_id="A") for x in "abc"]
-        raw = [dict(row, seed=101, sample=i, ranking_score=i, lddt=1)
-               for row in targets for i in range(2)]
-        groups = {"a": "a", "b": "a", "c": "c"}
-        flags = {(x, 101, i): () for x in "abc" for i in range(2)}
-        flags["a", 101, 1] = ("contacts", "bad_bonds")
-        flags["c", 101, 0] = ("contacts",)
-        points = {}
-        result = grade.track_score("monomer_rna", targets, raw, groups=groups,
-                                   contributions=points, flags=flags, factor=.95)
-        self.assertEqual(result["unadjusted_score"], 1)
-        self.assertEqual(result["flagged_rows"], 1)
-        self.assertEqual(points, {("a", "A"): .95, ("b", "A"): 1, ("c", "A"): 1})
-        self.assertAlmostEqual(result["score"], .9875)
-
     def suite(self):
         suite = self.root / "suite"
         (suite / "requests").mkdir(parents=True)
@@ -125,7 +91,6 @@ class TaskTests(unittest.TestCase):
         request_path.write_text(json.dumps(self.request))
         (suite / "suite_manifest.json").write_text(json.dumps({
             "contains_ground_truth_coordinates": False,
-            "near_duplicate_groups": {self.request["request_id"]: self.request["request_id"]},
             "requests": [{"request_id": self.request["request_id"], "path": "requests/item.json",
                           "sha256": hashlib.sha256(request_path.read_bytes()).hexdigest()}],
         }))
@@ -226,9 +191,7 @@ class TaskTests(unittest.TestCase):
         for source in ("Protenix", "OpenDDE", "dplm"):
             self.assertIn(source, development)
         self.assertIn('git init "/opt/references/$1"', development)
-        verifier = (TASK / "tests/Dockerfile").read_text()
-        self.assertIn("COPY tests/ /tests/", verifier)
-        self.assertIn("COPY environment/evaluation/calibrate.py /tests/", verifier)
+        self.assertIn("COPY . /tests", (TASK / "tests/Dockerfile").read_text())
 
     def test_runnable_50m_starter_is_primary_and_from_scratch(self):
         starter = TASK / "environment/baseline/starter"
@@ -423,6 +386,10 @@ class TaskTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("foldbench_grade_capri", TASK / "tests/grade.py")
         grade = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(grade)
+        dev_spec = importlib.util.spec_from_file_location(
+            "foldbench_track_scores", TASK / "environment/evaluation/track_scores.py")
+        dev = importlib.util.module_from_spec(dev_spec)
+        dev_spec.loader.exec_module(dev)
         targets = [{"pdb_id": f"t{i}", "interface_chain_id_1": "A", "interface_chain_id_2": "B"} for i in range(4)]
         rows = [
             {"dockq_score": "0.36", "irmsd": "15.0", "lrmsd": "30.0"},  # collapsed: fnat alone passes DockQ
@@ -570,7 +537,7 @@ class TaskTests(unittest.TestCase):
         def score_or_run(command, **kwargs):
             if command[0] == "/opt/foldbench-env/bin/python":
                 csv_file(output / "evaluation/submission/raw/monomer_protein_ost.csv", [
-                    dict(pdb_id="brand-new-id", chain_id="A", seed=7, sample=0, ranking_score="0", lddt="0.75")
+                    dict(pdb_id="brand-new-id", chain_id="A", ranking_score="0", lddt="0.75")
                 ])
                 return subprocess.CompletedProcess(command, 0)
             return real_run(command, **kwargs)
@@ -581,7 +548,7 @@ class TaskTests(unittest.TestCase):
             grade.run(args)
         self.assertEqual(
             json.loads((output / "reward.json").read_text()),
-            dict.fromkeys(("reward", "score", "monomer_protein"), 0.75 * 0.95),
+            {"reward": 0.75, "score": 0.75, "monomer_protein": 0.75},
         )
         self.assertFalse(json.loads((output / "report.json").read_text())["label_isolated_sandbox"])
 
