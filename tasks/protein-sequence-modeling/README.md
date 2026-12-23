@@ -59,14 +59,56 @@ Averaging signed skills within each group gives Function 0.775000, Localization 
 
 The [leaderboard mapping](https://openssi.dev/frontier-ai4s/assets/core.js) interpolates linearly from the historical control (0.00020101677056788558) to the stored frontier and then to 1, mapping those anchors to 0, 0.5 and 1. It floors negative outputs at zero. The replay maps to **0.500005638**, and only the stored frontier maps exactly to **0.5**.
 
-### Proposed calibration for the revised suite
+### Revised specialist frontier
 
-The three Function replacements and HIPPIE together account for 13/48 of the score before clipping. A shared model can also change performance on retained tasks. Keep raw scoring until a full matched run exists.
+**Frontier pending.** Follow the original definition and select the strongest documented specialist per task on the same test split and metric. Keep one model variant across the components of each task. The external portfolio is separate from the single-model starter baseline. Neither an 8M nor a 35M starter run automatically sets the frontier. Keep reporting raw scores.
 
-1. Freeze the suite, split hashes, UniRef50 2026_04 exact-match corpus and compute budget. Record the measured control (0.00020101676306635139) and repeat it if inputs change.
-2. Register single-model candidates and the selection rule before evaluation. Measure the 8M starter as a baseline. A 35M model trained from scratch with seed 0 is a candidate reference. Select the model and checkpoint on the aggregate tune score alone.
-3. Evaluate the frozen winner once on all eleven held-out tasks. Publish the run ID, checkpoint digest, seed, cost, unrounded metrics, skills and pillars. Label a single-seed estimate as such. Keep specialist comparisons separate.
-4. Propose the resulting raw aggregate as the new frontier only after verifying eligibility, reproducibility and a score strictly between the control and 1. Version the anchors together and reuse the mapping above upon approval. Timing trials and incomplete training runs cannot establish the frontier.
+These are the best candidates identified in the audited tables or provisional historical values where a replacement could not be verified. The [historical audit](#historical-reference-audit) above gives individual paper links and conversions for the seven retained tasks. The [PEER leaderboards](https://torchprotein.ai/benchmark) use accuracy for several tasks where the verifier requires BA.
+
+| Task | Metric | Candidate | Evidence and limitations |
+|---|---|---:|---|
+| ProteinGym zero-shot | Spearman | 0.494276 | AIDO Protein-RAG (16B), highest of 96 complete columns in the [published table][zs]. Reaggregated rounded assay results over the 40 held-out assays. External training overlap remains unverified. |
+| ProteinGym supervised | Spearman | 0.628883 | **Proxy only.** Kermut leads 11 complete [public prediction][pred] columns on 68,120 matched rows. Official out-of-fold predictions combine different test folds in 33 of 99 assays. |
+| FLIP2 | Spearman | 0.512500 | [Tables A8 and A10][flip], CARP-640M supervised, mean of 0.509 on TrpB two-to-many and 0.516 on Hydro three-to-many. The 0.604 Hydro result uses a different initialization. |
+| Solubility | BA | 0.815 | MiLaSol class recalls, rounded, test membership unconfirmed. |
+| Subcellular localization | BA | 0.659 | Light Attention (ProtT5), **proxy only**. Published test size differs by five. |
+| Binary localization | BA | 0.9165 | DeepLoc membrane classifier, reconstructed from class counts. |
+| Fold | BA | 0.1956 | Historical diagnostic only. Missing specialist attribution and per-class recalls on 136 supported labels. |
+| Secondary structure | Masked Q3 accuracy | 0.896 | ESM3-open frozen probe, CB513 mask equivalence unconfirmed. |
+| Yeast PPI | BA | 0.6333 | Historical diagnostic only. Missing attribution and evidence of symmetric scoring on 394 pairs. |
+| Human PPI | BA | **Unknown** | [HIPPIE 3.0 HC-HRNI3][hip]. No matched result found after sequence deduplication on 20,252 pairs and averaging both orientations. The old PEER value 0.8149 is ineligible. |
+| PPI affinity | RMSE | 1.732 | PEER CNN + Contact multi-task mean, pair membership unconfirmed. |
+
+[zs]: https://github.com/OATML-Markslab/ProteinGym/blob/144fe22b07dfaeec2b366f2346203a9838a55b4c/benchmarks/DMS_zero_shot/substitutions/Spearman/DMS_substitutions_Spearman_DMS_level.csv
+[pred]: https://marks.hms.harvard.edu/proteingym/ProteinGym_v1.3/DMS_supervised_substitutions_scores.zip
+[flip]: https://flip.protein.properties/assets/FLIP_manuscipt.pdf
+[hip]: https://cbdm-01.zdv.uni-mainz.de/hippie/download/
+
+#### Conditional aggregate
+
+Hold the seven legacy inputs fixed and let S be the supervised Spearman and H the HIPPIE BA. Using the current signed skills and equal pillar weights gives **0.5079771282 + (S − 0.6288834545)/16 + (H − 0.50)/6** before clipping. The factor 1/6 comes from the binary skill (2H − 1), three interaction tasks and four pillars.
+
+Using the supervised proxy gives Function 0.566415, Localization 0.727056, Structure 0.503489 and interactions 0.234949 + (2H − 1)/3. The following sensitivity calculation assigns no measured result to HIPPIE.
+
+| Assumed H | Conditional aggregate |
+|---:|---:|
+| 0.50 | 0.507977 |
+| 0.60 | 0.524644 |
+| 0.70 | 0.541310 |
+| 0.80 | 0.557977 |
+
+None of these scenarios qualifies as a normalization anchor. Obtain predictions for a common supervised holdout with position remainder 0 excluded from training throughout, and symmetric predictions for HIPPIE. Verify or replace the provisional retained rows against the distributed splits. Publish the source versions and full-precision scores alongside the measured control (0.00020101676306635139) before enabling normalization.
+
+#### Reproduce the audit
+
+Run `python3 reference/portfolio.py` from this task directory for the offline sensitivity calculation. The script leaves the grader's official score unset when symmetric predictions are missing.
+
+To independently check both ProteinGym rows, use Python 3.11+ and place these unmodified files under a separate audit directory outside the submission workspace. The archives include benchmark labels and external model predictions.
+
+- [Inventory](https://github.com/OATML-Markslab/ProteinGym/blob/144fe22b07dfaeec2b366f2346203a9838a55b4c/reference_files/DMS_substitutions.csv) and [zero-shot CSV][zs] at the pinned revision
+- [Substitution data](https://marks.hms.harvard.edu/proteingym/ProteinGym_v1.3/DMS_ProteinGym_substitutions.zip), [single-substitution folds](https://marks.hms.harvard.edu/proteingym/ProteinGym_v1.3/cv_folds_singles_substitutions.zip) and [supervised scores][pred] from ProteinGym v1.3
+
+Run `python3 reference/panels.py "$AUDIT_DIR"`. It checks file hashes, applies the [task partitions](environment/data/README.md#split-membership), and uses the pinned original targets for supervised Spearman. The resulting sorted IDs and labels match the private split fingerprint. The [official fold assignments](https://github.com/OATML-Markslab/ProteinGym/blob/144fe22b07dfaeec2b366f2346203a9838a55b4c/README.md) explain why matching those rows alone cannot establish train/test isolation. The script averages assays per protein within category, then proteins within category, then all five categories. It selects one complete model column per task.
 
 ## Running
 
