@@ -1,4 +1,4 @@
-"""Sensitivity analysis only. Never emit a frontier for incomplete evidence."""
+"""Replay the provisional specialist estimate without changing normalization."""
 import json
 from pathlib import Path
 import runpy
@@ -10,7 +10,11 @@ RETAINED = ("solubility", "subcellular_localization", "binary_localization",
             "fold", "secondary_structure", "yeast_ppi", "ppi_affinity")
 
 
-def scenario(human_ba, supervised=0.6288834544969631):
+SUPERVISED = 0.629
+CONFUSION = ((8720, 1423), (7630, 2479))
+
+
+def scenario(human_ba, supervised=SUPERVISED):
     if not 0 <= human_ba <= 1 or not -1 <= supervised <= 1:
         raise ValueError("Invalid scenario inputs")
     inputs = {k: {LEGACY[k]["metric"]: LEGACY[k]["value"]} for k in RETAINED}
@@ -23,16 +27,29 @@ def scenario(human_ba, supervised=0.6288834544969631):
     if set(inputs) != set(metrics["TASKS"]):
         raise ValueError("Suite changed")
     details = {k: {"skill": metrics["task_skill"](k, v)} for k, v in inputs.items()}
-    # No paired predictions to certify. Keep the grader's invalid status and
-    # use only its arithmetic breakdown for the conditional calculation.
+    # Aggregate diagnostics cannot certify all paired predictions (e.g. yeast).
+    # Use only the arithmetic breakdown and preserve the missing official score.
     result = metrics["aggregate_pillars"](details)
     if result["score"] is not None:
         raise ValueError("Expected unverified PPI rows to block official scoring")
     return result["pillars"]
 
 
+def provisional():
+    # Rows are true classes and columns are predictions, both in order 0, 1.
+    (tn, fp), (fn, tp) = CONFUSION
+    if (tn + fp, fn + tp) != (10143, 10109):
+        raise ValueError("Expected the filtered HIPPIE class counts")
+    human_ba = (tn / (tn + fp) + tp / (fn + tp)) / 2
+    pillars = scenario(human_ba)
+    return {
+        "status": "provisional",
+        "human_ppi_ba": human_ba,
+        "proteingym_supervised": SUPERVISED,
+        "pillars": pillars,
+        "raw_estimate": max(0.0, min(1.0, sum(pillars.values()) / len(pillars))),
+    }
+
+
 if __name__ == "__main__":
-    print("Illustrative only. No verified frontier.")
-    for ba in (0.5, 0.6, 0.7, 0.8):
-        pillars = scenario(ba)
-        print("Assumed HIPPIE BA", ba, "conditional mean", sum(pillars.values()) / 4, pillars)
+    print(json.dumps(provisional(), indent=2))

@@ -61,14 +61,14 @@ The [leaderboard mapping](https://openssi.dev/frontier-ai4s/assets/core.js) inte
 
 ### Revised specialist frontier
 
-**Frontier pending.** Follow the original definition and select the strongest documented specialist per task on the same test split and metric. Keep one model variant across the components of each task. The external portfolio is separate from the single-model starter baseline. Neither an 8M nor a 35M starter run automatically sets the frontier. Keep reporting raw scores.
+**Provisional frontier estimate 0.516729.** Follow the original definition and select the strongest documented specialist per task on the same test split and metric. Keep one model variant across the components of each task. The external portfolio is separate from the single-model starter baseline. Neither an 8M nor a 35M starter run automatically sets the frontier. Keep reporting raw scores.
 
 These are the best candidates identified in the audited tables or provisional historical values where a replacement could not be verified. The [historical audit](#historical-reference-audit) above gives individual paper links and conversions for the seven retained tasks. The [PEER leaderboards](https://torchprotein.ai/benchmark) use accuracy for several tasks where the verifier requires BA.
 
 | Task | Metric | Candidate | Evidence and limitations |
 |---|---|---:|---|
 | ProteinGym zero-shot | Spearman | 0.494276 | AIDO Protein-RAG (16B), highest of 96 complete columns in the [published table][zs]. Reaggregated rounded assay results over the 40 held-out assays. External training overlap remains unverified. |
-| ProteinGym supervised | Spearman | 0.628883 | **Proxy only.** Kermut leads 11 complete [public prediction][pred] columns on 68,120 matched rows. Official out-of-fold predictions combine different test folds in 33 of 99 assays. |
+| ProteinGym supervised | Spearman | 0.629 | **Proxy only.** Kermut leads 11 complete [public prediction][pred] columns on 68,120 matched rows. Official out-of-fold predictions combine different test folds in 33 of 99 assays. |
 | FLIP2 | Spearman | 0.512500 | [Tables A8 and A10][flip], CARP-640M supervised, mean of 0.509 on TrpB two-to-many and 0.516 on Hydro three-to-many. The 0.604 Hydro result uses a different initialization. |
 | Solubility | BA | 0.815 | MiLaSol class recalls, rounded, test membership unconfirmed. |
 | Subcellular localization | BA | 0.659 | Light Attention (ProtT5), **proxy only**. Published test size differs by five. |
@@ -76,7 +76,7 @@ These are the best candidates identified in the audited tables or provisional hi
 | Fold | BA | 0.1956 | Historical diagnostic only. Missing specialist attribution and per-class recalls on 136 supported labels. |
 | Secondary structure | Masked Q3 accuracy | 0.896 | ESM3-open frozen probe, CB513 mask equivalence unconfirmed. |
 | Yeast PPI | BA | 0.6333 | Historical diagnostic only. Missing attribution and evidence of symmetric scoring on 394 pairs. |
-| Human PPI | BA | **Unknown** | [HIPPIE 3.0 HC-HRNI3][hip]. No matched result found after sequence deduplication on 20,252 pairs and averaging both orientations. The old PEER value 0.8149 is ineligible. |
+| Human PPI | BA | 0.552467 | Frozen ESM-2 650M with centered cosine on 20,252 [HIPPIE][hip] pairs. See the checkpoint audit below. |
 | PPI affinity | RMSE | 1.732 | PEER CNN + Contact multi-task mean, pair membership unconfirmed. |
 
 [zs]: https://github.com/OATML-Markslab/ProteinGym/blob/144fe22b07dfaeec2b366f2346203a9838a55b4c/benchmarks/DMS_zero_shot/substitutions/Spearman/DMS_substitutions_Spearman_DMS_level.csv
@@ -84,24 +84,41 @@ These are the best candidates identified in the audited tables or provisional hi
 [flip]: https://flip.protein.properties/assets/FLIP_manuscipt.pdf
 [hip]: https://cbdm-01.zdv.uni-mainz.de/hippie/download/
 
-#### Conditional aggregate
+#### HIPPIE checkpoint audit
 
-Hold the seven legacy inputs fixed and let S be the supervised Spearman and H the HIPPIE BA. Using the current signed skills and equal pillar weights gives **0.5079771282 + (S − 0.6288834545)/16 + (H − 0.50)/6** before clipping. The factor 1/6 comes from the binary skill (2H − 1), three interaction tasks and four pillars.
+No public predictions matching the [HIPPIE HC-HRNI3][hip] verifier split were identified. Two supervised checkpoints were excluded before inference. Comparing unordered pairs by full sequence against the 20,252 test inputs found the following exact matches.
 
-Using the supervised proxy gives Function 0.566415, Localization 0.727056, Structure 0.503489 and interactions 0.234949 + (2H − 1)/3. The following sensitivity calculation assigns no measured result to HIPPIE.
+| Checkpoint | Training | Validation selection | Calibration | Union |
+|---|---:|---:|---:|---:|
+| [LoGoPPI Cross-species](https://huggingface.co/netbiolab/LoGoPPI-Cross-species/tree/6d616a76c4a87118d98220eef833fefcca54456a/data) | 661 | 45 | 18 | 724 |
+| [LoGoPPI Bernett](https://huggingface.co/netbiolab/LoGoPPI-Bernett/tree/f51834bf3a3ee96988644407b0ad57ec49e7251c/data/bernett) | 2,217 | 35 | 35 | 2,287 |
 
-| Assumed H | Conditional aggregate |
-|---:|---:|
-| 0.50 | 0.507977 |
-| 0.60 | 0.524644 |
-| 0.70 | 0.541310 |
-| 0.80 | 0.557977 |
+Run `python3 reference/hippie_overlap.py "$DATA/public/verifier/human_ppi.jsonl" "$SOURCE"` with the linked FASTA and CSV directory. Append `--bernett` for the second checkpoint. This check uses no test labels.
 
-None of these scenarios qualifies as a normalization anchor. Obtain predictions for a common supervised holdout with position remainder 0 excluded from training throughout, and symmetric predictions for HIPPIE. Verify or replace the provisional retained rows against the distributed splits. Publish the source versions and full-precision scores alongside the measured control (0.00020101676306635139) before enabling normalization.
+The fallback uses [ESM-2 650M](https://huggingface.co/facebook/esm2_t33_650M_UR50D/tree/08e4846e537177426273712802403f7ba8261b6c) with frozen weights. This external comparison is outside the starter's from-scratch submission contract. It establishes a reproducible candidate on the full split. Stronger specialists may exist. Unlabeled pretraining exposure remains possible.
+
+1. Verify split and weight hashes. The fit, tune and test sets have disjoint full sequences (8,952, 1,980 and 1,780 unique sequences). Keep up to 1,022 residues from the start, plus two special tokens. This truncates 278 distinct test proteins.
+2. Mean-pool final residue embeddings, subtract the mean over unique fit proteins and normalize to unit length. Compare within-pair cosine with nearest-neighbor votes over labeled fit pairs (16, 128 or 1,024 neighbors). Rank neighbors by the larger sum of endpoint cosine similarities over the two alignments.
+3. Select the rule and threshold by tune BA alone. Evaluate both test orientations with the frozen rule. Read test labels only after producing both prediction sets. The verifier averages their class probabilities and computes BA. No parameter updates are performed.
+
+Run `python3 reference/hippie_replay.py "$DATA" "$CHECKPOINT"` from this task directory with the materialized data root and local checkpoint snapshot. The audit used Python 3.11, PyTorch 2.6.0, Transformers 4.48.3, BF16 inference and one RTX A6000. Run reference audits outside the participant workspace.
+
+The centered cosine rule won on tune (BA 0.578635, threshold 0.5065442025661469). Neighbor votes at k = 16, 128 and 1,024 scored 0.559855, 0.576498 and 0.563232 respectively. Both test orientations produced identical predictions. The held-out result was **BA 0.5524666133719993** and skill **0.10493322674399863**. Specificity was 85.97% and sensitivity was 24.52%.
+
+| Actual class | Predicted negative | Predicted positive |
+|---|---:|---:|
+| Negative | 8,720 | 1,423 |
+| Positive | 7,630 | 2,479 |
+
+#### Provisional aggregate
+
+Use **0.629** for supervised ProteinGym (Kermut proxy rounded from 0.6288834544969631), the measured HIPPIE BA above, the two other new Function candidates and the seven retained values. The grader's signed skills yield Function 0.566444, Localization 0.727056, Structure 0.503489 and Protein interactions 0.269927. The full-precision equal-weight mean is **0.5167288478654234**.
+
+Keep raw scoring. Before enabling normalization, verify or replace the supervised proxy and historical inputs on matching splits, and compare eligible HIPPIE specialists against this frozen checkpoint result. The measured control remains 0.00020101676306635139.
 
 #### Reproduce the audit
 
-Run `python3 reference/portfolio.py` from this task directory for the offline sensitivity calculation. The script leaves the grader's official score unset when symmetric predictions are missing.
+Run `python3 reference/portfolio.py` for the offline calculation from the confusion matrix and task metrics. The script leaves the grader's official score unset because the historical yeast PPI row lacks evidence of symmetric scoring.
 
 To independently check both ProteinGym rows, use Python 3.11+ and place these unmodified files under a separate audit directory outside the submission workspace. The archives include benchmark labels and external model predictions.
 
