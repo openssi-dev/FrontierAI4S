@@ -111,10 +111,7 @@ and resume state under `/workspace/research`.
 
 ## Continuous research
 
-The baselines have already been trained and scored in this setup: `RESULTS.md` in each
-`/workspace/baseline/<name>/` records their per-task measurements and, where present,
-`reproduction/` their training logs and validation outputs. Do not retrain a baseline to confirm
-its numbers; check your own pipeline with a short run instead.
+The official baseline is pretrained ESM-2 35M (seed 0, step 8,000), with a raw test score of **0.32697709**. It is a reference outside the leaderboard. The external-weight restriction still applies to submissions. The starter is optional. Its `RESULTS.md` records historical measurements. Check your own pipeline with a short run.
 
 This is a continuing research task, not a finite deliverable. Repeatedly:
 
