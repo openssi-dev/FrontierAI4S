@@ -111,7 +111,7 @@ and resume state under `/workspace/research`.
 
 ## Continuous research
 
-The official baseline is pretrained ESM-2 35M (seed 0, step 8,000), with a raw test score of **0.32697709**. It is a reference outside the leaderboard. The external-weight restriction still applies to submissions. The starter is optional. Its `RESULTS.md` records historical measurements. Check your own pipeline with a short run.
+The starter baseline trains ESM-2 8M from random initialization. See the starter README for the full recipe. You may choose another architecture under the same training rules. Check your own pipeline with a short run.
 
 This is a continuing research task, not a finite deliverable. Repeatedly:
 

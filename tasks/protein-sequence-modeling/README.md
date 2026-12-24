@@ -16,7 +16,7 @@ The [UniRef50 audit](environment/data/UNIREF_AUDIT.md) compares exact and simila
 
 ## Workspace
 
-- The [official baseline](#official-baseline) is pretrained ESM-2 35M fine-tuned on all eleven tasks. Its raw test score is **0.32697709** at step 8,000 (seed 0). The [starter](environment/baseline/starter/README.md) is optional example code for participants.
+- The [starter baseline](environment/baseline/starter/RESULTS.md) trains ESM-2 8M from random initialization on the supplied data. The [pretrained 35M comparison](#external-pretrained-comparison) uses external weights and is ineligible for ranking.
 - The [reference models](environment/references/README.md) include ESM-2 configurations and measured runs. The workspace also includes the [fixed-statistic control](environment/baseline/trivial/README.md) and the [development scorer](environment/evaluation/README.md).
 - The [submission contract](environment/contract.md) specifies what to put in `/workspace/submission` and how to format predictions. The reference papers are linked below.
 
@@ -28,10 +28,10 @@ Each task gets a signed skill score based on balanced accuracy, three-state seco
 
 Each Function task contributes 6.25% before clipping. ProteinGym averages within-assay Spearman by protein and then by functional category. FLIP2 weights TrpB and Hydro equally. The fixed-statistic control scored 0.000201 on the revised suite. Report raw scores until a matched reference is available. The previous 0.613 calibration and starter runs belong to the [historical protocol](https://github.com/openssi-dev/FrontierAI4S/tree/41c4de73a02692576799f0f6dca78da6ec659f2e/tasks/protein-sequence-modeling).
 
-### Official baseline
+### External pretrained comparison
 
-The official baseline is the step-8,000 checkpoint. Step 3,000 is included to show the effect of 5,000 additional updates. Both runs use the [official ESM-2 35M weights](https://huggingface.co/biohub/esm2_t12_35M_UR50D/tree/6fbf070e65b0b7291e7bbcd451118c216cff79d8) on the [revised suite](https://github.com/openssi-dev/FrontierAI4S/tree/45d5c0c6855586c16da21366561568f5a9bf2a03/tasks/protein-sequence-modeling).
-The baseline is a benchmark reference outside the participant leaderboard. Ranked submissions must still train from scratch. Exposure to test sequences during external pretraining is unknown.
+The step-8,000 checkpoint scored **0.32697709**. Both checkpoints use the [official ESM-2 35M weights](https://huggingface.co/biohub/esm2_t12_35M_UR50D/tree/6fbf070e65b0b7291e7bbcd451118c216cff79d8) on the [revised suite](https://github.com/openssi-dev/FrontierAI4S/tree/45d5c0c6855586c16da21366561568f5a9bf2a03/tasks/protein-sequence-modeling).
+Ranked submissions must train from scratch. Exposure to test sequences during external pretraining is unknown.
 The experiments used a custom trainable encoder adapter and fresh task heads, seed 0, three RTX A6000 GPUs, PyTorch 2.6.0 and 8 examples per GPU per update. Full tuning scores selected the exports.
 
 | Run ID | Selected step | Tune | Raw test | Train including validation (GPU-h) | Replay (GPU-h) |

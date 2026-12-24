@@ -1,6 +1,22 @@
-> Historical PEER protocol (41c4de7). These results predate the revised Function pillar.
+# Revised suite · ESM-2 8M starter
 
-# Starter: reproduced results
+The primary baseline trains `esm2_t6_8M` from random initialization with seed 0.
+It uses the supplied exact-filtered UniRef50 corpus, all eleven fit splits and
+the full tune split for checkpoint selection. Held-out results are pending.
+The pretrained 35M score (0.32697709) is a separate external comparison.
+
+Run from the starter directory with `DATA` pointing to the development data
+and `RUN` to an empty writable run directory.
+
+```bash
+python3 train.py --data "$DATA" --out "$RUN/candidate" --model esm2_t6_8M \
+    --pretrain-hours 8 --finetune-hours 3 --seed 0 --checkpoint-dir "$RUN/checkpoints"
+python3 publish.py "$RUN/candidate" --to "$RUN/submission"
+```
+
+## Historical PEER results
+
+> Historical PEER protocol (41c4de7). These results predate the revised Function pillar.
 
 The historical recipe (`esm2_t6_8M`, 8 h masked-language pretraining, then 3 h joint
 fine-tuning, best `tune` checkpoint) was run twice, seeds 0 and 1. Each run used one H100 and took

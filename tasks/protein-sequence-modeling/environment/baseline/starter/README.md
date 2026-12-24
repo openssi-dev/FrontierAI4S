@@ -1,6 +1,6 @@
-# Starter training example
+# Starter baseline
 
-The official baseline uses pretrained ESM-2 35M (seed 0, step 8,000, raw test score **0.32697709**). This optional starter demonstrates training from scratch under the participant rules. Its default configuration uses 8M parameters. The [historical results](RESULTS.md) apply only to the old suite.
+The primary baseline is ESM-2 8M trained from random initialization with seed 0. See [results and reproduction instructions](RESULTS.md). The 35M comparison uses external weights and is ineligible for ranking.
 
 The revised starter uses three scalar fitness heads on the shared encoder. `train.py` pretrains an ESM-2 encoder on the
 UniRef50 corpus, fine-tunes it jointly across all eleven tasks, selects a
