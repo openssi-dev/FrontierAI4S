@@ -57,6 +57,26 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual(summary["coverage_on_mapped_chains"], 1.)
         self.assertEqual(summary["mean_chain_lddt"], .5)
 
+    def test_discounted_success_stays_in_physical_audit(self):
+        spec = importlib.util.spec_from_file_location(
+            "calibrate", Path(__file__).parents[1] / "environment/evaluation/calibrate.py")
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        clean = dict.fromkeys(audit.RATES, 0.)
+        clean.update(bad_bonds=0, wrong_hand=0, contacts=0)
+        clash = dict(clean, contacts=2, contacts_per_atom=0.01)
+        track = "interface_protein_ligand"
+        data = [dict(request=rid, native=clean, prediction=pred, tracks=[track])
+                for rid, pred in (("a", clean), ("b", clash), ("c", clean))]
+        for score in (1, audit.PHYSICAL_FACTOR):
+            with self.subTest(score=score):
+                pairs = {"tracks": {track: [["a", "A", "B", 1], ["b", "A", "B", score],
+                                             ["b", "A", "C", score], ["c", "A", "B", 0]]}}
+                result = audit.summarize(data, data, pairs)["tracks"][track]["successful_assemblies"]
+                self.assertEqual(result["assemblies"], 2)
+                self.assertEqual(result["passed"], 1)
+                self.assertEqual(result["short_pairs"], 2)
+
     def test_d_amino_acids_and_short_interchain_contacts(self):
         spec = importlib.util.spec_from_file_location(
             "calibrate", Path(__file__).parents[1] / "environment/evaluation/calibrate.py")

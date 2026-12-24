@@ -187,7 +187,8 @@ def summarize(validation, test, paired=None, *, legacy=False):
             results[track][kind] = dict(total=len(rows), measurable=len(usable),
                 passed=sum(all(r[k] <= bound for k, bound in limits.items()) for r in usable))
         if paired is not None and track.startswith("interface_"):
-            ids = {row[0] for row in paired["tracks"][track] if row[-1] == 1}
+            # Interface successes remain positive after the physical discount.
+            ids = {row[0] for row in paired["tracks"][track] if row[-1] > 0}
             rows = [r["prediction"] for r in test if r["request"].lower() in ids and "prediction" in r]
             if len(rows) != len(ids):
                 raise ValueError("Missing successful interface predictions")

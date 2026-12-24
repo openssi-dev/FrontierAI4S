@@ -59,6 +59,28 @@ pinned FoldBench rows. No new training or model selection was performed.
 | monomer_protein | 1/324 | 63/322 | 0.822667 |
 | monomer_rna | 0/45 | 20/45 | 0.477412 |
 
+### Physical checks among successful ESMFold2-Fast interfaces
+
+Run the offline calibration command below with the matching `--paired`
+export and omit `--legacy`. Interface success is binary before the discount.
+Count each assembly once per track if any target earned positive points
+(1 or 0.95). Selecting only scores of 1 would exclude the violations under
+audit. Missing chain mappings affect coverage statistics only.
+
+| Track | Successful assemblies | Passed physical checks | Flagged |
+| --- | ---: | ---: | ---: |
+| Protein–protein | 118 | 68 | 50 |
+| Antibody–antigen | 31 | 16 | 15 |
+| Protein–peptide | 24 | 9 | 15 |
+| Protein–RNA | 25 | 12 | 13 |
+| Protein–DNA | 119 | 74 | 45 |
+| Protein–ligand | 277 | 217 | 60 |
+
+Across tracks, 396 of 594 assembly–track pairs passed. The same assembly
+can appear in multiple tracks. The previous filter missed all 198 flagged
+pairs in discounted exports. This correction leaves the reward and the
+historical analyses of undiscounted exports unchanged.
+
 ## Historical version 0.5 measurements
 
 All remaining tables use the previous protocol. To reproduce the old
