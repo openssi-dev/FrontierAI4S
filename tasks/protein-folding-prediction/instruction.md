@@ -43,8 +43,8 @@ RESULTS.md are context only. There is no per-track gate or significance test in 
 - `/workspace/evaluation/`: direct development evaluation on the validation split.
 - `/workspace/research/`: writable space for experiments, checkpoints and resume state.
 
-First verify the starter's parameter audit, one-step training path, publication path and
-independent replay. Then use it, or another supplied reference, as a serious starting point.
+Start with the single-GPU checks in `/workspace/baseline/starter/README.md`. Verify
+the parameter audit, one-step training path, publication and independent replay. Then use it, or another supplied reference, as a serious starting point.
 You may replace or deeply change the architecture, data processing, training method, objectives,
 optimizer, sampling, checkpoint selection and inference-time compute. This is full model R&D,
 not merely an architecture search. A toy model may be useful for an isolated diagnostic. It is

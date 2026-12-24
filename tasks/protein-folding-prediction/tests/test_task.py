@@ -323,6 +323,19 @@ class TaskTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "coverage"):
             grade.suite_features(self.feature_manifest, requests)
 
+    def test_stager_defaults_to_first_request_and_rejects_unknown_ids(self):
+        suite = self.suite()
+        cmd = [sys.executable, str(TASK / "environment/evaluation/stage_inputs.py"),
+               "--suite", str(suite), "--features", str(self.feature_manifest)]
+        output = self.root / "first"
+        subprocess.run([*cmd, "--output", str(output)], check=True, capture_output=True)
+        self.assertEqual(json.loads((output / "requests.jsonl").read_text())["request_id"],
+                         "brand-new-id")
+        bad = subprocess.run([*cmd, "--output", str(self.root / "bad"), "--request-id", "unknown"],
+                             capture_output=True, text=True)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("unknown request IDs", bad.stderr)
+
     def test_development_subset_stager_is_self_contained(self):
         suite = self.suite()
         output = self.root / "staged"

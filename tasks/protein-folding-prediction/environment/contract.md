@@ -60,7 +60,7 @@ request and track.
 ## Resources
 
 The verifier calls `infer.sh` once for the whole suite: about 1,500 requests, the largest about
-7,000 tokens after chain copies and ligands. It runs on eight H100 80 GB GPUs with 256 GB of host
+7,000 tokens after chain copies and ligands. It runs on one H100 80 GB GPU with 256 GB of host
 memory and no network. The batch must finish within **8 hours**. A run that exceeds the time, or is
 killed for exceeding the memory, is an invalid submission and scores 0. Size inference so that every
 request fits these limits, for example by chunking the pair representation or by recording a

@@ -15,13 +15,14 @@ SHA-256 of each protein sequence and stage their files under the input directory
 The optional delivery adapter uses this same contract for development and
 external inference. Do not load ESMC-6B to regenerate them.
 
-For a quick contract replay, stage the first request or explicit request IDs:
+After publishing a candidate, replay one validation example in a fresh directory.
+Omit `--request-id` to stage the first request or use `--limit 74` for all validation requests.
 
 ```bash
-python /workspace/evaluation/stage_inputs.py --output /workspace/research/my-input
-python /workspace/evaluation/stage_inputs.py --output /workspace/research/my-input \
-  --request-id 5sbj-assembly1
-bash /workspace/submission/infer.sh /workspace/research/my-input /workspace/research/my-output
+run=$(mktemp -d /workspace/research/replay.XXXXXXXX)
+python /workspace/evaluation/stage_inputs.py --output "$run/input" \
+  --request-id 8ah9-assembly1
+bash /workspace/submission/infer.sh "$run/input" "$run/output"
 ```
 
 FoldBench expects a `prediction_reference.csv` under
