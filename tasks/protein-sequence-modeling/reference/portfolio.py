@@ -1,4 +1,5 @@
 """Replay the provisional specialist estimate without changing normalization."""
+import argparse
 import json
 from pathlib import Path
 import runpy
@@ -52,4 +53,16 @@ def provisional():
 
 
 if __name__ == "__main__":
-    print(json.dumps(provisional(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", type=float, metavar="RAW", help="Preview provisional calibration only")
+    args = parser.parse_args()
+    result = provisional()
+    if args.preview is not None:
+        from replay import normalized
+
+        if not 0 <= args.preview <= 1:
+            parser.error("Expected a finite raw score in [0, 1]")
+        control = 0.00020101676306635139
+        result.update(raw_input=args.preview, control=control,
+                      unofficial_preview=normalized(args.preview, control, result["raw_estimate"]))
+    print(json.dumps(result, indent=2))
