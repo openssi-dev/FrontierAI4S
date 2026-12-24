@@ -42,7 +42,24 @@ The original PEER S3 bucket is unavailable. Three archived releases use mirrors
 with the original MD5 pins. For solubility and binary localization, cached
 original archives take precedence. Otherwise install PyArrow to read pinned
 [PEER Parquet splits](https://huggingface.co/datasets/taylor-joren/peer).
-Their counts match the original splits. Row equivalence remains unverified.
+The source bucket returned `NoSuchBucket` for both archives. To audit the
+mirrors from the task directory, run `python3 reference/mirrors.py "$DATA_ROOT/cache"`.
+The script checks pinned digests and compares sequence-label pairs including multiplicity.
+
+- [Solubility source and target files](https://huggingface.co/datasets/hazemessam/solubility/tree/78b55bbb602d3c32dec66731342e470f9883baf1/original)
+  match in order for train (62,478), validation (6,942) and test (1,999).
+  Join test lines 1,048–1,049 and 1,058–1,059 (one-based) with equal labels.
+  For sequences longer than 1,200 residues retain the first and last 600.
+- [DeepLoc 1.0](https://services.healthtech.dtu.dk/services/DeepLoc-1.0/)
+  matches the binary test in order (1,749) and pooled development as a multiset
+  (6,913). Use S=1 and M=0, exclude unknowns and keep the first and last 500
+  residues above length 1,000. The FASTA does not separate train from validation.
+
+These independent checks do not establish exact PEER archive equivalence.
+With trusted original `solubility.tar.gz` and `subcellular_localization_2.tar.gz`
+in the cache, append `--original` to compare each ordered split against the
+MD5-pinned LMDBs. Never use untrusted archives, as LMDB records use pickle.
+
 See [split definitions](README.md) for the new tasks.
 
 ### Human PPI
