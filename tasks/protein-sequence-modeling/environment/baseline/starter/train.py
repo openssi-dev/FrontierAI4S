@@ -19,12 +19,14 @@ sizes.
 import argparse
 import json
 import math
+import os
 import random
 import sys
 import time
 from pathlib import Path
 
 import torch
+import torch.distributed as dist
 import torch.nn.functional as F
 
 HERE = Path(__file__).resolve().parent
@@ -46,7 +48,40 @@ PAIR = esm2.Model.PAIR
 MAX_LEN = 1024
 
 
+RANK = 0
+WORLD = 1
+
+
+def sync_loss_and_gradients(model, loss_sum, count):
+    """Mean over targets in the global batch, including uneven rank splits."""
+    totals = torch.stack((loss_sum.detach().float(), loss_sum.new_tensor(count).float()))
+    dist.all_reduce(totals)
+    # All ranks draw the same task, so the same parameters have gradients.
+    grads = [p.grad for p in model.parameters() if p.grad is not None]
+    flat = torch.cat([g.reshape(-1) for g in grads])
+    dist.all_reduce(flat)
+    flat.div_(totals[1].clamp_min(1))
+    for grad, part in zip(grads, flat.split([g.numel() for g in grads])):
+        grad.copy_(part.view_as(grad))
+    return totals[0] / totals[1].clamp_min(1)
+
+
+def update(model, optimizer, loss_sum, count):
+    optimizer.zero_grad(set_to_none=True)
+    if WORLD == 1:
+        loss = loss_sum / count
+        loss.backward()
+    else:
+        loss_sum.backward()
+        loss = sync_loss_and_gradients(model, loss_sum, count)
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+    optimizer.step()
+    return loss
+
+
 def log(message):
+    if RANK:
+        return
     print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
 
 
@@ -110,6 +145,8 @@ def save_checkpoint(path, model, optimizer, phase, elapsed, extra=None):
     is preempted is worse than none: it looks loadable and is not. Write beside
     the destination and rename.
     """
+    if RANK:
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"model": model.state_dict(),
                "optimizer": optimizer.state_dict() if optimizer else None,
@@ -151,14 +188,7 @@ def load_checkpoint(path, model, optimizer=None, device=None):
 
 
 def schedule(elapsed, budget, warmup_fraction, peak):
-    """Warmup then cosine decay, driven by *elapsed wall clock*, not a step count.
-
-    Both training phases stop on a time budget, so a schedule keyed to a guessed
-    step count desynchronizes from it: overshoot the guess and `min(progress, 1)`
-    pins the cosine at pi, making the learning rate exactly zero while the loop
-    keeps burning compute on updates that change nothing. Keying the schedule to
-    the same clock that ends the phase makes that impossible.
-    """
+    """Warmup then cosine decay using the same units as the stopping condition."""
     progress = min(elapsed / max(budget, 1e-9), 1.0)
     if progress < warmup_fraction:
         return peak * progress / warmup_fraction
@@ -168,7 +198,7 @@ def schedule(elapsed, budget, warmup_fraction, peak):
 
 def pretrain(model, sequences, device, token_budget, peak_lr, max_hours,
              log_every, checkpoint=None, resume_state=None, save_every=2000,
-             seed=0):
+             seed=0, token_target=None):
     optimizer = torch.optim.AdamW(model.encoder.parameters(), lr=peak_lr,
                                   weight_decay=0.01, betas=(0.9, 0.98))
     rng = random.Random(seed)
@@ -194,11 +224,11 @@ def pretrain(model, sequences, device, token_budget, peak_lr, max_hours,
     last_save = time.time()
     while True:
         for batch in batches:
-            step += 1
-            if (time.time() - start) > max_hours * 3600:
+            if (tokens_seen >= token_target if token_target is not None
+                    else time.time() - start > max_hours * 3600):
                 elapsed = time.time() - start
                 log(f"  budget reached: {step:,} steps, {tokens_seen:,} tokens, "
-                    f"{epochs + step/len(batches):.2f} epochs")
+                    f"{step/len(batches):.2f} epochs")
                 # Always leave something to resume from. A phase that ends
                 # cleanly is exactly the one worth reusing for a different
                 # downstream recipe, so never let the periodic-save cadence
@@ -209,9 +239,10 @@ def pretrain(model, sequences, device, token_budget, peak_lr, max_hours,
                                               "step": step, "epochs": epochs,
                                               "complete": True})
                 return tokens_seen, elapsed, step
-            elapsed = time.time() - start
+            progress = ((tokens_seen, token_target) if token_target is not None
+                        else (time.time() - start, max_hours * 3600))
             for group in optimizer.param_groups:
-                group["lr"] = schedule(elapsed, max_hours * 3600, 0.01, peak_lr)
+                group["lr"] = schedule(*progress, 0.01, peak_lr)
             tokens = esm2.pad_batch(
                 [esm2.encode(sequences[i], MAX_LEN) for i in batch], device)
             target = tokens.clone()
@@ -224,16 +255,22 @@ def pretrain(model, sequences, device, token_budget, peak_lr, max_hours,
                                  torch.full_like(tokens, esm2.MASK), tokens)
             noise = torch.randint_like(tokens, esm2.FIRST_RESIDUE, esm2.LAST_RESIDUE + 1)
             tokens = torch.where(selected & (roll >= 0.8) & (roll < 0.9), noise, tokens)
+            # Mask the same global token tensor before splitting examples.
+            # The last shard may be empty on a short final batch.
             tokens_seen += int(tokens.ne(esm2.PAD).sum())
+            step += 1
+            if WORLD > 1:
+                shard = slice(RANK, None, WORLD)
+                if RANK >= len(batch):
+                    shard = slice(0, 1)
+                    selected.zero_()
+                tokens, selected, target = tokens[shard], selected[shard], target[shard]
             with torch.autocast(device.type, dtype=torch.bfloat16,
                                 enabled=device.type == "cuda"):
                 hidden, _ = model.encoder(tokens)
-                loss = F.cross_entropy(
-                    model.encoder.lm_logits(hidden)[selected].float(), target[selected])
-            optimizer.zero_grad(set_to_none=True)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.encoder.parameters(), 1.0)
-            optimizer.step()
+                loss_sum = F.cross_entropy(model.encoder.lm_logits(hidden)[selected].float(),
+                                           target[selected], reduction="sum")
+            loss = update(model.encoder, optimizer, loss_sum, int(selected.sum()))
             # Save on a step cadence, but also on a wall-clock cadence: on
             # slow hardware save_every steps can take longer than the process
             # is allowed to live, and a kill would then lose the whole phase.
@@ -249,7 +286,7 @@ def pretrain(model, sequences, device, token_budget, peak_lr, max_hours,
                 log(f"  mlm {step:,} loss {loss.item():.4f} "
                     f"ppl {math.exp(min(loss.item(), 20)):.2f} "
                     f"{tokens_seen/elapsed/1e3:.0f}K tok/s "
-                    f"({elapsed/3600:.2f}/{max_hours}h)")
+                    f"({elapsed/3600:.2f}h, {tokens_seen:,} tokens)")
         epochs += 1
         rng.shuffle(batches)
 
@@ -263,7 +300,8 @@ def predict_split(model, rows, task, device, token_budget=16384):
                        len(r["features"]["sequence_b"])) for r in rows]
     else:
         lengths = [len(r["features"]["sequence"]) for r in rows]
-    for batch in build_batches(lengths, token_budget, random.Random(0)):
+    batches = build_batches(lengths, token_budget, random.Random(0))
+    for batch in batches[RANK::WORLD]:
         chunk = [rows[i] for i in batch]
         features = [r["features"] for r in chunk]
         with torch.autocast(device.type, dtype=torch.bfloat16,
@@ -289,6 +327,10 @@ def predict_split(model, rows, task, device, token_budget=16384):
             else:
                 out[record["example_id"]] = {"value": float(output[row, 0])}
     model.train()
+    if WORLD > 1:
+        parts = [None] * WORLD
+        dist.all_gather_object(parts, out)
+        out = {key: value for part in parts for key, value in part.items()}
     return out
 
 
@@ -327,7 +369,7 @@ def evaluate(model, tune, device, std):
 
 def finetune(model, data, tune, device, peak_lr, std, max_hours,
              eval_every, log_every, batch_size=32, checkpoint=None,
-             resume_state=None, save_every=2000, seed=0):
+             resume_state=None, save_every=2000, seed=0, step_target=None):
     optimizer = torch.optim.AdamW(model.parameters(), lr=peak_lr, weight_decay=0.01)
     rng = random.Random(seed + 1)
     # sqrt(rows): uniform round-robin starves the large tasks, raw proportion
@@ -357,15 +399,19 @@ def finetune(model, data, tune, device, peak_lr, std, max_hours,
             f"{prior_elapsed/3600:.2f}h already spent")
     start = time.time() - prior_elapsed
     last_save = time.time()
-    while (time.time() - start) <= max_hours * 3600:
-        step += 1
+    while (step < step_target if step_target is not None else time.time() - start <= max_hours * 3600):
+        progress = ((step, step_target) if step_target is not None
+                    else (time.time() - start, max_hours * 3600))
         for group in optimizer.param_groups:
-            group["lr"] = schedule(time.time() - start, max_hours * 3600,
-                                   0.02, peak_lr)
+            group["lr"] = schedule(*progress, 0.02, peak_lr)
         task = rng.choices(TASKS, weights=weights)[0]
         rows, indices = data[task], order[task]
         begin = rng.randrange(max(1, len(indices) - batch_size))
         batch = [rows[i] for i in indices[begin:begin + batch_size]]
+        if len(batch) < WORLD:
+            raise ValueError("Supervised batch smaller than world size")
+        batch = batch[RANK::WORLD]
+        count = len(batch)
         with torch.autocast(device.type, dtype=torch.bfloat16,
                             enabled=device.type == "cuda"):
             if task == "secondary_structure":
@@ -385,29 +431,31 @@ def finetune(model, data, tune, device, peak_lr, std, max_hours,
                     flat_logits.append(logits[row, index])
                     flat_target.append(
                         torch.tensor([labels[i] for i in keep], device=device))
-                if not flat_logits:
+                count = sum(len(x) for x in flat_target)
+                if count:
+                    loss_sum = F.cross_entropy(torch.cat(flat_logits).float(),
+                                               torch.cat(flat_target), reduction="sum")
+                elif WORLD > 1:
+                    loss_sum = logits.float().sum() * 0
+                else:
                     continue
-                loss = F.cross_entropy(torch.cat(flat_logits).float(),
-                                       torch.cat(flat_target))
             else:
                 representation = model.represent(
                     task, [x["features"] for x in batch], device, MAX_LEN)
                 output = model.heads[task](representation)
                 if task in CLASSES:
                     target = torch.tensor([x["label"] for x in batch], device=device)
-                    loss = F.cross_entropy(output.float(), target)
+                    loss_sum = F.cross_entropy(output.float(), target, reduction="sum")
                 else:
                     target = torch.tensor([float(x["label"]) for x in batch],
                                           device=device, dtype=torch.float)
-                    loss = F.smooth_l1_loss(output.float().squeeze(-1), target)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
+                    loss_sum = F.smooth_l1_loss(output.float().squeeze(-1), target, reduction="sum")
+        loss = update(model, optimizer, loss_sum, count)
+        step += 1
         if step % log_every == 0 or step == 1:
             log(f"  ft {step:,} [{task}] loss {loss.item():.4f} "
-                f"({(time.time()-start)/3600:.2f}/{max_hours}h)")
-        if step % eval_every == 0:
+                f"({(time.time()-start)/3600:.2f}h)")
+        if step % eval_every == 0 and step != step_target:
             reward, per_task = evaluate(model, tune, device, std)
             history.append({"step": step, "tune_reward": reward, "tasks": per_task})
             marker = ""
@@ -487,6 +535,8 @@ def main():
     parser.add_argument("--token-budget", type=int, default=32768)
     parser.add_argument("--pretrain-hours", type=float, default=0.05)
     parser.add_argument("--finetune-hours", type=float, default=0.05)
+    parser.add_argument("--pretrain-tokens", type=int, help="Stop after reaching this many non-padding tokens")
+    parser.add_argument("--finetune-steps", type=int, help="Exact number of supervised updates")
     parser.add_argument("--eval-every", type=int, default=2000)
     parser.add_argument("--log-every", type=int, default=500)
     parser.add_argument("--corpus-limit", type=int, default=None,
@@ -505,7 +555,20 @@ def main():
                              "pretrained encoder to try a different recipe")
     args = parser.parse_args()
 
+    global RANK, WORLD
+    WORLD = int(os.environ.get("WORLD_SIZE", "1"))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    fixed = args.pretrain_tokens is not None or args.finetune_steps is not None
+    if fixed or WORLD > 1:
+        if min(args.pretrain_tokens or 0, args.finetune_steps or 0) <= 0:
+            parser.error("fixed-work training requires positive --pretrain-tokens and --finetune-steps")
+        if args.resume or args.skip_pretrain:
+            parser.error("fixed-work training starts from scratch")
+    if WORLD > 1:
+        if device.type == "cuda":
+            torch.cuda.set_device(int(os.environ["LOCAL_RANK"]))
+        dist.init_process_group("nccl" if device.type == "cuda" else "gloo")
+        RANK = dist.get_rank()
     log(f"device {device}")
     torch.manual_seed(args.seed)
     if device.type == "cuda":
@@ -537,7 +600,7 @@ def main():
             model, sequences, device, args.token_budget, 4e-4,
             args.pretrain_hours, args.log_every, pretrain_ckpt,
             resume_state if resume_phase == "pretrain" else None,
-            seed=args.seed)
+            seed=args.seed, token_target=args.pretrain_tokens)
         del sequences
 
     log("loading supervised splits")
@@ -552,12 +615,19 @@ def main():
         model, data, tune, device, 1e-4, std, args.finetune_hours,
         args.eval_every, args.log_every, checkpoint=finetune_ckpt,
         resume_state=resume_state if resume_phase == "finetune" else None,
-        seed=args.seed)
+        seed=args.seed, step_target=args.finetune_steps)
+    if WORLD > 1:
+        dist.destroy_process_group()
+        if RANK:
+            return
     notes = {"seed": args.seed,
              "pretrain_tokens": tokens_seen, "pretrain_hours": seconds / 3600,
              "resumed_from": str(args.resume) if args.resume else None,
              "ft_steps": ft_steps, "ft_hours": (time.time() - ft_start) / 3600,
              "best_tune_reward": best}
+    if fixed:
+        notes.update(world_size=WORLD, pretrain_token_target=args.pretrain_tokens,
+                     finetune_step_target=args.finetune_steps)
     backbone, total = export(model, config, args.out, notes)
     (args.out / "training_history.json").write_text(json.dumps(
         {"config": config, "notes": notes, "history": history,

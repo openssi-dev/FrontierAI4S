@@ -5,12 +5,20 @@ It uses the supplied exact-filtered UniRef50 corpus, all eleven fit splits and
 the full tune split for checkpoint selection. Held-out results are pending.
 The pretrained 35M score (0.32697709) is a separate external comparison.
 
+The compute profile uses three RTX A6000 GPUs for training and one for
+held-out replay. The [historical 8M run](../../references/measured_runs.md)
+supplies the token and update targets. Use the revised full corpus and current
+task definitions. Pretraining finishes the batch that reaches the token target.
+Fine-tuning selects the highest full tune score across 2,000-step intervals
+and the final step.
+
 Run from the starter directory with `DATA` pointing to the development data
 and `RUN` to an empty writable run directory.
 
 ```bash
-python3 train.py --data "$DATA" --out "$RUN/candidate" --model esm2_t6_8M \
-    --pretrain-hours 8 --finetune-hours 3 --seed 0 --checkpoint-dir "$RUN/checkpoints"
+OMP_NUM_THREADS=4 python3 -m torch.distributed.run --standalone --nproc-per-node=3 \
+    train.py --data "$DATA" --out "$RUN/candidate" --model esm2_t6_8M \
+    --pretrain-tokens 14494972940 --finetune-steps 214313 --seed 0 --checkpoint-dir "$RUN/checkpoints"
 python3 publish.py "$RUN/candidate" --to "$RUN/submission"
 ```
 
