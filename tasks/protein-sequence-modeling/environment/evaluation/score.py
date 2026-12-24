@@ -14,10 +14,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from metrics import (  # noqa: E402
+    MAX_OUTPUT_BYTES,
     PPI_SYMMETRIC_TASKS,
     TASKS,
     aggregate_pillars,
     score_task,
+    validate_output_tree,
 )
 
 
@@ -30,7 +32,7 @@ def read_jsonl(path, max_line=None):
 
 
 def load_prediction_map(path):
-    if path.is_symlink() or path.stat().st_size > 512 * 1024 ** 2:
+    if path.is_symlink() or path.stat().st_size > MAX_OUTPUT_BYTES:
         raise ValueError("unsafe prediction file")
     found = {}
     for row in read_jsonl(path, max_line=2 * 1024 ** 2):
@@ -95,6 +97,11 @@ def main():
             manifest = stage_inputs(args.labels, inputs, manifest)
             subprocess.run(["bash", "infer.sh", str(inputs), str(output)], cwd=args.submission,
                            check=True, stdout=sys.stderr)
+        for name in ("original", "swapped"):
+            try:
+                validate_output_tree(root / (name + "-out"))
+            except (OSError, ValueError) as error:
+                parser.error(f"{name} pass: {error}")
         args.predictions = root / "original-out" / "predictions"
         args.swapped_predictions = root / "swapped-out" / "predictions"
         evaluate(args)

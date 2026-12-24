@@ -4,6 +4,8 @@ Kept byte-identical with environment/evaluation/metrics.py so development
 self-evaluation matches the grader.
 """
 import math
+import os
+import stat
 
 TASKS = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility",
          "subcellular_localization", "binary_localization", "fold",
@@ -29,6 +31,25 @@ SS3_MAJORITY_BASELINE = 0.4306464618
 PPI_AFFINITY_ANCHOR_RMSE = 3.083206134
 SYMMETRIC_TIE_TOL = 1e-12
 NON_FLATTENED_KEYS = {"invalid_reason", "pair_probabilities"}
+MAX_OUTPUT_BYTES = 512 * 1024 ** 2
+
+
+def validate_output_tree(root):
+    """Check one inference pass, including files outside predictions/."""
+    total = 0
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        info = os.lstat(path)
+        if stat.S_ISDIR(info.st_mode):
+            with os.scandir(path) as entries:
+                pending.extend(entry.path for entry in entries)
+        elif stat.S_ISREG(info.st_mode):
+            total += info.st_size
+            if total > MAX_OUTPUT_BYTES:
+                raise ValueError("prediction output exceeds 512 MiB")
+        else:
+            raise ValueError("untrusted output contains a symlink or special file")
 
 
 def probabilities(values, n):

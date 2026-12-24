@@ -175,6 +175,14 @@ def _build_synthetic_benchmark(root: Path) -> tuple[Path, Path]:
     return pub, priv
 
 
+def _build_tune(pub, priv, tune):
+    for task in metrics.TASKS:
+        name = f"{task}.jsonl"
+        labels = {r["example_id"]: r["label"] for r in common.jsonl(priv / name)}
+        _write_jsonl(tune / name, [dict(r, label=labels[r["example_id"]])
+                                   for r in common.jsonl(pub / name)])
+
+
 def _write_submission_package(pkg_dir: Path, mode: str) -> None:
     """Write a synthetic submission package (`order_bias` or `symmetric_content`)."""
     pkg_dir.mkdir(parents=True, exist_ok=True)
@@ -371,6 +379,55 @@ class V4ProteinSequenceTests(unittest.TestCase):
         for info in sym_res["pair_probabilities"].values():
             self.assertAlmostEqual(info["p_sym"], 0.5, places=12)
 
+    def test_output_tree_boundary_and_file_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            predictions = root / "predictions"
+            predictions.mkdir()
+            with (predictions / "rows").open("wb") as handle:
+                handle.truncate(512 * 1024**2)
+            main_verifier.validate_output_tree(root)
+            extra = root / "extra"
+            extra.write_bytes(b"x")
+            with self.assertRaisesRegex(ValueError, "exceeds 512 MiB"):
+                main_verifier.validate_output_tree(root)
+            extra.unlink()
+            extra.symlink_to(predictions)
+            with self.assertRaisesRegex(ValueError, "symlink or special file"):
+                main_verifier.validate_output_tree(root)
+            extra.unlink()
+            os.mkfifo(extra)
+            with self.assertRaisesRegex(ValueError, "symlink or special file"):
+                main_verifier.validate_output_tree(root)
+
+    def test_development_output_budget_per_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pub, priv = _build_synthetic_benchmark(root)
+            tune = root / "tune"
+            _build_tune(pub, priv, tune)
+            pkg = root / "submission"
+            _write_submission_package(pkg, "symmetric_content")
+            cmd = [sys.executable, str(TASK_DIR / "environment/evaluation/score.py"),
+                   "--labels", str(tune), "--submission", str(pkg)]
+            with (pkg / "predict.py").open("a") as script:
+                script.write("""
+counts = json.loads((inp / "manifest.json").read_text())["counts"]
+index = int(counts["fold"] == 1)
+size = json.loads(Path("sizes.json").read_text())[index]
+with (out.parent / "auxiliary.bin").open("wb") as handle:
+    handle.truncate(size * 1024**2)
+""")
+            # Both passes individually fit, even though together they exceed the cap.
+            (pkg / "sizes.json").write_text("[300, 300]")
+            self.assertTrue(json.loads(subprocess.check_output(cmd))["rank_eligible"])
+            for sizes in ([512, 0], [0, 512]):
+                with self.subTest(sizes=sizes):
+                    (pkg / "sizes.json").write_text(json.dumps(sizes))
+                    result = subprocess.run(cmd, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("prediction output exceeds 512 MiB", result.stderr)
+                    self.assertFalse(result.stdout.strip())
 
     def test_end_to_end_two_pass_main_verifier_and_grader_on_cpu(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -379,11 +436,7 @@ class V4ProteinSequenceTests(unittest.TestCase):
                 pub, priv = _build_synthetic_benchmark(root)
 
                 tune = root / "tune"
-                for task in metrics.TASKS:
-                    name = f"{task}.jsonl"
-                    labels = {r["example_id"]: r["label"] for r in common.jsonl(priv / name)}
-                    _write_jsonl(tune / name, [dict(r, label=labels[r["example_id"]])
-                                               for r in common.jsonl(pub / name)])
+                _build_tune(pub, priv, tune)
 
                 for mode in ("order_bias", "symmetric_content"):
                     run_dir = root / f"run_{mode}"

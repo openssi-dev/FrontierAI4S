@@ -62,6 +62,13 @@ eleven `OUTPUT_ROOT/predictions/<task>.jsonl` files. Every line has exactly:
 {"example_id":"...","prediction":{}}
 ```
 
+Each invocation has a separate **512 MiB** limit (536,870,912 bytes) for the
+entire `OUTPUT_ROOT` tree. Both development and replay sum the logical sizes of
+all regular files, including auxiliary files outside `predictions/`. Only
+directories and regular files are permitted. Symlinks and special files are
+rejected. If either the original or swapped pass violates these rules, the
+submission cannot receive a ranked score.
+
 ## Prediction formats
 
 - Classification tasks use `{"scores":[...]}` with 2/10/2/1195/2/2 finite

@@ -15,15 +15,12 @@ import pwd
 import random
 import shutil
 import signal
-import stat
 import subprocess
 import time
 
 import common
 from common import SCHEMA, SNAPSHOT_SCHEMA, jsonl, sha256, validate_input, write_json
-from metrics import PPI_SYMMETRIC_TASKS, TASKS
-
-MAX_OUTPUT_BYTES = 512 * 1024 * 1024
+from metrics import PPI_SYMMETRIC_TASKS, TASKS, validate_output_tree
 
 
 def validate_submission(root):
@@ -203,20 +200,6 @@ def run_submission(submission, input_root, work, timeout):
     return output
 
 
-def validate_output_tree(root):
-    total = 0
-    for directory, names, files in os.walk(root, followlinks=False):
-        for name in names + files:
-            path = Path(directory) / name
-            info = path.lstat()
-            if stat.S_ISLNK(info.st_mode) or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
-                raise ValueError("untrusted output contains a symlink or special file")
-            if stat.S_ISREG(info.st_mode):
-                total += info.st_size
-                if total > MAX_OUTPUT_BYTES:
-                    raise ValueError("prediction output exceeds 512 MiB")
-
-
 def seal_predictions(untrusted, sealed, input_manifest, untrusted_swapped=None):
     if sealed.exists():
         raise FileExistsError("sealed destination already exists")
@@ -307,7 +290,7 @@ def main():
             args.input / "manifest.json",
             untrusted_swapped=untrusted_swapped,
         )
-    except (FileNotFoundError, ValueError, subprocess.SubprocessError) as error:
+    except (FileNotFoundError, PermissionError, ValueError, subprocess.SubprocessError) as error:
         # An invalid package, a failed infer.sh or a timeout scores 0 (TASK_STANDARD.md); Harbor needs reward.json.
         reason = f"{type(error).__name__}: {error}"
         write_json(

@@ -13,6 +13,11 @@ python3 /workspace/evaluation/score.py \
     --stats /workspace/data/stats.json
 ```
 
+With `--submission`, each output directory must independently satisfy the
+[512 MiB limit](../contract.md#invocation), including auxiliary files.
+A violation stops scoring. Saved predictions alone cannot establish what
+other files a package wrote during inference.
+
 To score existing outputs, replace `--submission ...` with
 `--predictions OUT/predictions --swapped-predictions SWAPPED_OUT/predictions`.
 Alternatively, place `yeast_ppi_swapped.jsonl` and `human_ppi_swapped.jsonl`
