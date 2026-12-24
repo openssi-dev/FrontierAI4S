@@ -8,6 +8,8 @@ The model takes one protein sequence or, for interaction tasks, a pair. It retur
 
 The revised suite uses ProteinGym, FLIP2, HIPPIE 3.0 HC-HRNI3 and seven retained PEER tasks. It provides 637,877 training and 283,526 tuning rows. The verifier holds out 1,179,756 examples. UniRef50 filtering removes exact full-sequence matches to held-out proteins by default. Related proteins can remain. See [sources, licenses and split rules](environment/data/README.md).
 
+The [public FLIP2 development subset](https://huggingface.co/datasets/openssi-dev/frontierai4s-protein-sequence-modeling/tree/21b308636b7d574b4ae1e4bcc43bc13f6022be83) contains 9,793 fit and 2,448 tune rows. It covers one task and excludes all verifier data.
+
 The repository ships preparation code, and users obtain the data from the original sources. [runner/prepare.sh](../../runner/prepare.sh) converts the source archives and builds the pretraining corpus. See the [materialization guide](environment/data/MATERIALIZE.md) for the pinned UniRef50 release and manual setup.
 
 The [UniRef50 audit](environment/data/UNIREF_AUDIT.md) compares exact and similarity-based overlap across all eleven tasks.
@@ -25,6 +27,41 @@ The verifier runs the frozen submission offline via `infer.sh` on held-out input
 Each task gets a signed skill score based on balanced accuracy, three-state secondary-structure accuracy, Spearman rank correlation, or affinity root mean square error. The grader averages task skills within each of the four areas, gives the areas equal weight, and clips the final score to the range from 0 to 1.
 
 Each Function task contributes 6.25% before clipping. ProteinGym averages within-assay Spearman by protein and then by functional category. FLIP2 weights TrpB and Hydro equally. The fixed-statistic control scored 0.000201 on the revised suite. Report raw scores until a matched reference is available. The previous 0.613 calibration and starter runs belong to the [historical protocol](https://github.com/openssi-dev/FrontierAI4S/tree/41c4de73a02692576799f0f6dca78da6ec659f2e/tasks/protein-sequence-modeling).
+
+### External pretrained comparison
+
+These two diagnostic runs use the [official ESM-2 35M weights](https://huggingface.co/biohub/esm2_t12_35M_UR50D/tree/6fbf070e65b0b7291e7bbcd451118c216cff79d8) on the [revised suite](https://github.com/openssi-dev/FrontierAI4S/tree/45d5c0c6855586c16da21366561568f5a9bf2a03/tasks/protein-sequence-modeling).
+External pretraining makes both runs ineligible for ranking. Possible pretraining exposure is unknown.
+The experiments used a custom trainable encoder adapter and fresh task heads, seed 0, three RTX A6000 GPUs, PyTorch 2.6.0 and 8 examples per GPU per update. Full tuning scores selected the exports.
+
+| Run ID | Selected step | Tune | Raw test | Train including validation (GPU-h) | Replay (GPU-h) |
+|---|---:|---:|---:|---:|---:|
+| official-esm2-35m-finetune-seed0-20261223T174120Z | 3,000 | 0.33004149 | 0.30408525 | 3.6658 | 2.2746 |
+| official-esm2-35m-continue-5000-seed0-20261223T200518Z | 8,000 | 0.36523541 | 0.32697709 | 3.3675 | 2.2836 |
+
+The first run completed 3,739 updates with peak encoder/head rates of 2e-5/1e-4. Validation consumed part of the wall-clock decay schedule.
+The continuation loaded all step-3,000 weights with fresh AdamW state. Rates rose to 5e-6/2.5e-5 over 100 updates and decayed by cosine to 10% over 4,900 more updates. Validation consumed no schedule steps. Tune scores at steps 5,000 and 7,000 were 0.354004 and 0.360882.
+
+| Task | Metric | Step 3,000 | Step 8,000 |
+|---|---|---:|---:|
+| ProteinGym zero-shot | Spearman | 0.17852314 | 0.19382103 |
+| ProteinGym supervised | Spearman | 0.20183269 | 0.24928131 |
+| FLIP2 | Spearman | 0.23806682 | 0.15216453 |
+| Solubility | BA | 0.69641141 | 0.71289940 |
+| Subcellular localization | BA | 0.46893260 | 0.54221714 |
+| Binary localization | BA | 0.89676611 | 0.90735734 |
+| Fold | BA | 0.03210650 | 0.04198718 |
+| Secondary structure | Masked accuracy | 0.79279311 | 0.79501043 |
+| Yeast PPI | Two-order BA | 0.56948144 | 0.60927195 |
+| Human PPI | Two-order BA | 0.52234118 | 0.51036775 |
+| PPI affinity | RMSE (lower is better) | 3.35991567 | 3.24578846 |
+
+Both native replays covered 1,179,756 examples plus reversed PPI inputs and used the prediction-only grader after sealing. These measurements exclude Harbor orchestration. Combined cost was 11.5915 allocated GPU-hours, excluding an abandoned 3.99 GPU-hour pretraining experiment. Nine metrics improved. FLIP2 and Human PPI declined. The earlier test result was available before continuation, so this comparison is exploratory.
+
+Exported model SHA-256 digests in step order
+
+- 3,000 — `0b7bae8bd400103a7821d463a80d7f43e018ccc382ec744a52de698964393141`
+- 8,000 — `cb8149e593b410cdc4c736e043059f86c0985334b01456864007101321f33774`
 
 ### Historical reference audit
 
@@ -50,6 +87,8 @@ The table uses the historical verifier splits and public diagnostic values. **Re
 [prot]: https://arxiv.org/abs/2504.04453v2
 [hy]: https://arxiv.org/abs/2611.12000v1
 [bio]: https://arxiv.org/abs/2606.22138v1
+
+The public snapshot is the only verified source for the four unattributed values. Rounded BA cannot identify a unique model or even a unique confusion matrix. On the historical splits, five integer (true negative, true positive) pairs reproduce yeast BA 0.6333 with 185 negatives and 209 positives. Three reproduce human BA 0.8149 with 119 negatives and 118 positives. This counts all integer pairs within the respective class totals whose mean class recall rounds to the published value at four decimals. Recovering the model names requires the original selection records or equivalent artifacts.
 
 From this task directory in a full Git checkout, run `python3 reference/replay.py`. It reads the [fixture](reference/legacy.json), verifies the [original grader](https://github.com/openssi-dev/FrontierAI4S/blob/5de32a4bbb16a522bb1481f9e94aec9ac2a4d864/tasks/protein-sequence-modeling/tests/metrics.py) by SHA-256 and calls its `task_skill` and `aggregate_pillars` offline.
 
@@ -113,6 +152,8 @@ The centered cosine rule won on tune (BA 0.578635, threshold 0.5065442025661469)
 #### Provisional aggregate
 
 Use **0.629** for supervised ProteinGym (Kermut proxy rounded from 0.6288834544969631), the measured HIPPIE BA above, the two other new Function candidates and the seven retained values. The grader's signed skills yield Function 0.566444, Localization 0.727056, Structure 0.503489 and Protein interactions 0.269927. The full-precision equal-weight mean is **0.5167288478654234**.
+
+For an offline sensitivity check, run `python3 reference/portfolio.py --preview 0.32697709108030765`. Applying the leaderboard interpolation with the **provisional** estimate gives 0.316320. This preview has no effect on rewards, ranking or submission eligibility.
 
 Keep raw scoring. Before enabling normalization, verify or replace the supervised proxy and historical inputs on matching splits, and compare eligible HIPPIE specialists against this frozen checkpoint result. The measured control remains 0.00020101676306635139.
 
