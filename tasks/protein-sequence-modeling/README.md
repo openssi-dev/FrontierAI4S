@@ -16,7 +16,7 @@ The [UniRef50 audit](environment/data/UNIREF_AUDIT.md) compares exact and simila
 
 ## Workspace
 
-- The [starter baseline](environment/baseline/starter/RESULTS.md) trains ESM-2 8M from random initialization on the supplied data. The [pretrained 35M comparison](#external-pretrained-comparison) uses external weights and is ineligible for ranking.
+- The [starter baseline](environment/baseline/starter/RESULTS.md) scored **0.37791659** with ESM-2 8M trained from random initialization on the supplied data (seed 0, three training GPUs). The [pretrained 35M comparison](#external-pretrained-comparison) uses external weights and is ineligible for ranking.
 - The [reference models](environment/references/README.md) include ESM-2 configurations and measured runs. The workspace also includes the [fixed-statistic control](environment/baseline/trivial/README.md) and the [development scorer](environment/evaluation/README.md).
 - The [submission contract](environment/contract.md) specifies what to put in `/workspace/submission` and how to format predictions. The reference papers are linked below.
 

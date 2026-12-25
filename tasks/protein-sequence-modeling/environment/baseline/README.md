@@ -10,7 +10,7 @@ are shipped.
 
 | Example | Description | Raw test score |
 | --- | --- | ---: |
-| [`starter/`](starter/) | ESM-2 8M trained from scratch | Pending |
+| [`starter/`](starter/) | ESM-2 8M trained from scratch | [0.37791659](starter/RESULTS.md) |
 | [`trivial/`](trivial/) | per-task constants, no training | 0.000201 |
 
 `/workspace/references/measured_runs.md` records further measured configurations (a 37M generic
