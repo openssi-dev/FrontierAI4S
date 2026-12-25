@@ -106,8 +106,13 @@ its momentum means nothing for different parameters.
 The learning-rate schedule uses the same units as the stopping condition.
 In time-based runs, both phases use elapsed time. In fixed-work runs, pretraining
 uses non-padding tokens and fine-tuning uses updates. Validation does not
-advance either counter. Fixed-work runs start from scratch and do not accept
-`--resume` or `--skip-pretrain`.
+advance either counter. To continue a fixed-work run, append
+`--resume "$RUN/checkpoints/pretrain.pt"` to the original training command.
+Use the same seed, corpus, batching, device type, architecture and total targets.
+This restores pretraining weights, optimizer, token count, batch position and
+mask RNG. For older checkpoints the trainer reconstructs the mask stream by
+repeating the random draws. GPU kernel changes can affect numerical results.
+Fixed-work mode does not support fine-tuning checkpoints or `--skip-pretrain`.
 
 ## Publishing in a running loop
 

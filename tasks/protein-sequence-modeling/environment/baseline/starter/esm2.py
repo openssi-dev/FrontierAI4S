@@ -54,6 +54,20 @@ def pad_batch(sequences, device):
     return out.to(device, non_blocking=True)
 
 
+_BYTE_IDS = bytes(TOKEN.get(chr(i), UNK) for i in range(256))
+
+
+def encode_batch(sequences, device, max_len=1024):
+    """Build a contiguous batch without constructing a tensor per sequence."""
+    rows = [s[:max_len - 2].encode("ascii", "replace").translate(_BYTE_IDS)
+            for s in sequences]
+    width = max(map(len, rows)) + 2
+    data = bytearray().join((bytes([CLS]) + row + bytes([EOS])).ljust(width, bytes([PAD]))
+                            for row in rows)
+    tokens = torch.frombuffer(data, dtype=torch.uint8).view(len(rows), width)
+    return tokens.to(device=device, dtype=torch.long, non_blocking=True)
+
+
 class Rotary(nn.Module):
     """Rotary position embedding, as ESM-2 applies it to q and k."""
 
@@ -144,8 +158,8 @@ class Encoder(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, std=0.02)
 
-    def forward(self, tokens):
-        pad_mask = tokens.eq(PAD)
+    def forward(self, tokens, *, unpadded=False):
+        pad_mask = None if unpadded else tokens.eq(PAD)
         hidden = self.embed(tokens)
         for block in self.blocks:
             hidden = block(hidden, pad_mask)
@@ -187,13 +201,13 @@ class Model(nn.Module):
 
     def represent(self, task, batch, device, max_len=1024):
         if task in self.PAIR:
-            a = self.encoder.pool(pad_batch(
-                [encode(x["sequence_a"], max_len) for x in batch], device))
-            b = self.encoder.pool(pad_batch(
-                [encode(x["sequence_b"], max_len) for x in batch], device))
+            a = self.encoder.pool(encode_batch(
+                [x["sequence_a"] for x in batch], device, max_len))
+            b = self.encoder.pool(encode_batch(
+                [x["sequence_b"] for x in batch], device, max_len))
             return torch.cat([a, b], dim=-1)
-        return self.encoder.pool(pad_batch(
-            [encode(x["sequence"], max_len) for x in batch], device))
+        return self.encoder.pool(encode_batch(
+            [x["sequence"] for x in batch], device, max_len))
 
 
 def build(name="esm2_t12_35M"):
