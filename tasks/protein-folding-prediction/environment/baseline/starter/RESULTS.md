@@ -2,15 +2,31 @@
 
 ## FoldBench v2 · verifier 0.6.0
 
-**49M starter is pending evaluation.** The 49,198,221-parameter starter has
-no measured v2 test reward or per-track results. The historical checkpoint
-was unavailable for replay. A parameter audit and a single validation
-prediction with random weights verified the package path only.
+**49M starter raw reward: 0.01068270.** The final checkpoint from a fresh
+training run produced 1,437 accepted predictions across 1,483 requests.
+The historical 0.0272 estimate used rounded rates on a different suite.
 
-The historical estimate of 0.0272 applies the five modality weights to
-rounded rates from the old suite. It cannot account for the new split,
-CAPRI gate, near-duplicate groups or physical discount. Leave the starter
-score unset until a trained package completes independent replay.
+### Measured 49M starter
+
+| Track | Reward | Missing or invalid target rows / total |
+| --- | ---: | ---: |
+| monomer_protein | 0.00027647 | 3 / 324 |
+| monomer_rna | 0.00000000 | 0 / 45 |
+| monomer_dna | 0.00000000 | 0 / 14 |
+| interface_protein_protein | 0.01392747 | 34 / 261 |
+| interface_antibody_antigen | 0.00000000 | 11 / 155 |
+| interface_protein_peptide | 0.06250000 | 6 / 41 |
+| interface_protein_rna | 0.05277778 | 3 / 51 |
+| interface_protein_dna | 0.00254464 | 13 / 311 |
+| interface_protein_ligand | 0.00000000 | 81 / 548 |
+
+Of the 46 missing requests, 24 exceeded the starter's replay size limit
+and 22 ran out of GPU memory. A request can cover multiple targets.
+All 1,750 target rows remained in the denominator. All 1,437 accepted
+predictions triggered the bad-bond check. Of these, 1,401 also triggered
+the handedness check and 1,160 the contact check. The verifier applied
+the 0.95 multiplier once per flagged prediction, reducing the aggregate
+from 0.01124495 to 0.01068270.
 
 ### Measured references
 
@@ -44,22 +60,51 @@ each modality, then average the five modalities equally.
 - Native self-comparison checks the scorer. It is unavailable to candidates.
   Use raw reward for comparisons within v2.
 
-### Measuring the 49M starter
+### Run details and replication
 
-In a fresh development workspace, follow the [starter instructions](README.md).
-For a new default run on one GPU, leave `MAX_STEPS` and `RESUME` unset.
+The 49,198,221-parameter starter used random initialization, seed 20260830
+and BF16 on two RTX A6000 GPUs under Apptainer. This hardware differs
+from the H100 Docker environment. Training took 13 h 40 min 54 s including
+the restart. We used the final step 49,001 without test-set selection.
+The 98,002 training entries set the one-epoch step budget. The adapter
+and size limits left 28,893 and 29,189 usable records on the two ranks.
+Each rank cycled through its eligible records to fill the budget.
+
+The [starter](README.md) at `170d368ab1` was the starting point. The
+commands below show the run settings. The training optimizations described below were local to this run.
 
 ```bash
-cd /workspace/baseline/starter
-python -m esmfold2_50m.audit
-NPROC_PER_NODE=1 ./train.sh
+export RUN_DIR=/workspace/research/esmfold2-50m
+export NPROC_PER_NODE=2 CHECKPOINT_INTERVAL=100 LOG_INTERVAL=10 NCCL_P2P_DISABLE=1
+bash train.sh
+# After stopping at step 2500, resume with the optimized training copy.
+RESUME="$RUN_DIR/checkpoints/step-0002500.pt" bash train.sh
 ```
 
-The trainer defaults to seed 20260830 and publishes to `/workspace/submission`.
-Use only validation data for model selection. Record the actual GPU, elapsed
-time, training steps and selected checkpoint. Run the independent verifier
-with seed 101 and one sample per request. Report all nine scores, accepted
-requests and raw reward from the same replay.
+Here `RUN_DIR` denotes the starter's default training directory. The restart
+restored weights, optimizer, EMA and learning-rate progress. We prefetched
+cached adapter outputs in the original shuffled order, resumed at the
+eligible sample offset, disabled training chunking, batched EMA updates
+and reduced synchronization during gradient averaging. The checkpoint
+omitted RNG state, so each rank restarted with seed `20260830 + 2500 + rank`.
+An uninterrupted stock run can differ numerically.
+
+Independent inference on one RTX A6000 used seed 101, one sample per
+request, three loops and 20 sampling steps. We discarded the first replay
+after temporary storage filled up and reran the entire suite with the
+same weights and disk-backed temporary storage. Inference took 1 h 24 min
+49 s and separate scoring took 7 min 30 s. The scoring wrapper redirected
+the FoldBench interpreter and working directory to the local installation.
+
+```bash
+python grade.py --phase infer --submission "$SUBMISSION" --suite "$SUITE" \
+  --features "$FEATURES" --sealed "$SEALED" --output "$INFER_OUTPUT"
+python grade.py --phase score --sealed "$SEALED" --suite "$SUITE" \
+  --ground-truth "$GROUND_TRUTH" --output "$SCORES" --paired-scores "$PAIRED"
+```
+
+Final `model.safetensors` SHA-256
+`75a07169d394586fda1475710a608a17fff3e9b3f81f1745f724db6484d9befd`.
 
 ## Historical full suite · 1,522 requests
 
