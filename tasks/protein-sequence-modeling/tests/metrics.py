@@ -4,8 +4,10 @@ Kept byte-identical with environment/evaluation/metrics.py so development
 self-evaluation matches the grader.
 """
 import math
+import os
+import stat
 
-TASKS = ("fluorescence", "stability", "beta_lactamase", "solubility",
+TASKS = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility",
          "subcellular_localization", "binary_localization", "fold",
          "secondary_structure", "yeast_ppi", "human_ppi", "ppi_affinity")
 CLASSES = {"solubility": 2, "subcellular_localization": 10, "binary_localization": 2,
@@ -18,17 +20,36 @@ CLASSES = {"solubility": 2, "subcellular_localization": 10, "binary_localization
 SEQ_K = {"solubility": 2, "subcellular_localization": 10, "binary_localization": 2,
          "fold": 136, "yeast_ppi": 2, "human_ppi": 2}
 SEQ_GROUPS = {
-    "Function": ("fluorescence", "stability", "beta_lactamase", "solubility"),
+    "Function": ("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility"),
     "Localization": ("subcellular_localization", "binary_localization"),
     "Structure": ("fold", "secondary_structure"),
     "Protein interactions": ("yeast_ppi", "human_ppi", "ppi_affinity"),
 }
-SPEARMAN_TASKS = ("fluorescence", "stability", "beta_lactamase")
+SPEARMAN_TASKS = ("proteingym_zero_shot", "proteingym_supervised", "flip2")
 PPI_SYMMETRIC_TASKS = ("yeast_ppi", "human_ppi")
 SS3_MAJORITY_BASELINE = 0.4306464618
 PPI_AFFINITY_ANCHOR_RMSE = 3.083206134
 SYMMETRIC_TIE_TOL = 1e-12
 NON_FLATTENED_KEYS = {"invalid_reason", "pair_probabilities"}
+MAX_OUTPUT_BYTES = 512 * 1024 ** 2
+
+
+def validate_output_tree(root):
+    """Check one inference pass, including files outside predictions/."""
+    total = 0
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        info = os.lstat(path)
+        if stat.S_ISDIR(info.st_mode):
+            with os.scandir(path) as entries:
+                pending.extend(entry.path for entry in entries)
+        elif stat.S_ISREG(info.st_mode):
+            total += info.st_size
+            if total > MAX_OUTPUT_BYTES:
+                raise ValueError("prediction output exceeds 512 MiB")
+        else:
+            raise ValueError("untrusted output contains a symlink or special file")
 
 
 def probabilities(values, n):
@@ -69,6 +90,27 @@ def spearman(truth, predicted):
     covariance = sum((x - mean_a) * (y - mean_b) for x, y in zip(a, b))
     scale = math.sqrt(sum((x - mean_a) ** 2 for x in a) * sum((y - mean_b) ** 2 for y in b))
     return covariance / scale if scale > 0 else 0.0
+
+
+def fitness_spearman(task, ids, labels, values):
+    """Group only by trusted label IDs. FLIP2 has one assay per landscape."""
+    assays = {}
+    for identifier, label, value in zip(ids, labels, values):
+        prefix, category, protein, assay, variant = identifier.split("/")
+        if prefix != task or not all((category, protein, assay, variant)):
+            raise ValueError("invalid fitness identifier")
+        truth, predictions = assays.setdefault((category, protein, assay), ([], []))
+        truth.append(label)
+        predictions.append(value)
+    if not assays:
+        raise ValueError("empty fitness evaluation")
+    proteins = {}
+    for (category, protein, assay), (truth, predictions) in assays.items():
+        proteins.setdefault((category, protein), []).append(spearman(truth, predictions))
+    categories = {}
+    for (category, protein), scores in proteins.items():
+        categories.setdefault(category, []).append(sum(scores) / len(scores))
+    return sum(sum(scores) / len(scores) for scores in categories.values()) / len(categories)
 
 
 def classification_metrics(truth, raw_scores, n):
@@ -168,12 +210,12 @@ def score_task(task, truth, found, ppi_affinity_std=None, found_swapped=None):
         if any(not isinstance(p, dict) or set(p) != {"value"} for p in predictions):
             raise ValueError("bad regression prediction")
         values = [finite_number(p["value"]) for p in predictions]
-        rho = spearman(labels, values)
         if task == "ppi_affinity":
+            rho = spearman(labels, values)
             rmse = math.sqrt(sum((t - v) ** 2 for t, v in zip(labels, values)) / len(labels))
             res = {"rmse": rmse, "spearman": rho}
         else:
-            res = {"spearman": rho}
+            res = {"spearman": fitness_spearman(task, ids, labels, values)}
         skill = task_skill(task, res)
         res["skill"] = skill
         res["reward"] = skill
@@ -204,23 +246,30 @@ def score_task(task, truth, found, ppi_affinity_std=None, found_swapped=None):
 def aggregate_pillars(details):
     """Aggregate 11 PEER tasks into the 4 equal-weight V3 capability pillars."""
     skills = {}
+    invalid_tasks = []
     for names in SEQ_GROUPS.values():
         for task in names:
             entry = details.get(task, {})
             if entry.get("invalid_reason") is not None or "skill" not in entry:
+                invalid_tasks.append(task)
                 skills[task] = 0.0
             else:
                 skills[task] = finite_number(entry["skill"])
+                if task in PPI_SYMMETRIC_TASKS and entry.get("symmetric_ppi") is not True:
+                    invalid_tasks.append(task)
     pillars = {
         pillar: sum(skills[t] for t in names) / len(names)
         for pillar, names in SEQ_GROUPS.items()
     }
     signed_score = sum(pillars.values()) / len(pillars)
-    score = max(0.0, min(1.0, signed_score))
+    score = None if invalid_tasks else max(0.0, min(1.0, signed_score))
     return {
+        "rank_eligible": not invalid_tasks,
+        "invalid_tasks": invalid_tasks,
+        "diagnostic_signed_score": signed_score,
         "score": score,
         "reward": score,
-        "signed_score": signed_score,
+        "signed_score": None if invalid_tasks else signed_score,
         "pillars": pillars,
         "task_skills": skills,
     }

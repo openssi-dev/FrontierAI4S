@@ -138,6 +138,10 @@ class SubmissionTests(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         self.assertTrue(lines[1].endswith("\t0.8"))
         self.assertEqual((b / "code/infer.sh").read_text(), "final")
+        (b / "reward.json").write_text('{"reward": 0, "rank_eligible": 0}')
+        self.assertTrue(submission.completed(b))
+        submission.curve(self.root)
+        self.assertEqual((self.base / "curve.tsv").read_text(), "hours\n")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 predict.py by train.py's export step, so it must stay self-contained: it may
 import only esm2.py, which is copied alongside it."""
 import json
+from itertools import islice
 import sys
 from pathlib import Path
 
@@ -12,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from esm2 import Model, encode, pad_batch  # noqa: E402
 
-TASKS = ("fluorescence", "stability", "beta_lactamase", "solubility",
+TASKS = ("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility",
          "subcellular_localization", "binary_localization", "fold",
          "secondary_structure", "yeast_ppi", "human_ppi", "ppi_affinity")
 MAX_LEN = 1024
@@ -30,10 +31,9 @@ def main():
     model.load_state_dict(torch.load(HERE / "model.pt", map_location=device))
     model.eval()
     for task in TASKS:
-        rows = [json.loads(line) for line in (source / f"{task}.jsonl").open()]
-        with (destination / f"{task}.jsonl").open("w") as sink, torch.no_grad():
-            for start in range(0, len(rows), 32):
-                chunk = rows[start:start + 32]
+        with (source / f"{task}.jsonl").open() as inputs, \
+             (destination / f"{task}.jsonl").open("w") as sink, torch.no_grad():
+            while chunk := [json.loads(line) for line in islice(inputs, 32)]:
                 features = [r["features"] for r in chunk]
                 if task == "secondary_structure":
                     tokens = pad_batch(

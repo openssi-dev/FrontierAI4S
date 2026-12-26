@@ -1,3 +1,5 @@
+> Historical PEER protocol (41c4de7). These results predate the revised Function pillar.
+
 # Trivial control: results
 
 Held-out primary reward **0.2874**. This package was published with the README's

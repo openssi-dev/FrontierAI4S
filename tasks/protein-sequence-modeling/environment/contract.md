@@ -1,7 +1,7 @@
-# PEER protein modeling contract
+# Unified protein modeling contract
 
-The input schema is `peer-protein-input/v1`. There are eleven task files:
-`fluorescence`, `stability`, `beta_lactamase`, `solubility`,
+The input schema is `peer-protein-input/v2`. There are eleven task files:
+`proteingym_zero_shot`, `proteingym_supervised`, `flip2`, `solubility`,
 `subcellular_localization`, `binary_localization`, `fold`,
 `secondary_structure`, `yeast_ppi`, `human_ppi`, and `ppi_affinity`.
 Development uses `fit/<task>.jsonl` and `tune/<task>.jsonl`; evaluation uses
@@ -12,7 +12,7 @@ also have `label`. For the pair tasks (`yeast_ppi`, `human_ppi`,
 `ppi_affinity`), `features` is `{"sequence_a": "...", "sequence_b": "..."}`;
 for all other tasks it is `{"sequence": "..."}`. Sequences are uppercase
 amino-acid strings and may contain nonstandard letters (`X`, `U`, `B`, `Z`,
-`O`). IDs are opaque. Do not hard-code the visible row counts, IDs, or
+`O`). Fitness IDs have form `task/category/protein/assay/variant`. Copy IDs verbatim. Do not hard-code the visible row counts, IDs, or
 ordering; evaluation replays conforming input directories with different row
 counts and shuffled/swapped pair orientations.
 
@@ -27,13 +27,16 @@ out of scope.
 
 Three sources, all mounted read-only under `/workspace/data`:
 
-- `fit/<task>.jsonl` — labeled supervised data (219,325 examples / 262,360
-  sequences).
-- `tune/<task>.jsonl` — labeled data for model selection (23,395 examples /
-  24,008 sequences).
-- `pretrain/uniref50_subset.fasta` — unlabeled UniRef50 for self-supervised
-  pretraining: every cluster of 30–1024 residues, already decontaminated
-  against the held-out eval sequences at 50% identity.
+- `fit/<task>.jsonl` contains 637,877 labeled training examples.
+- `tune/<task>.jsonl` contains 283,526 examples for model selection.
+- `pretrain/uniref50_subset.fasta` contains unlabeled UniRef50. The manifest
+  records the filtering policy. By default, exclude exact full-length matches to
+  any evaluation sequence, including either chain in a pair. Homologs can remain.
+
+For zero-shot evaluation, every held-out target is excluded from labeled fitness
+training and tuning. Never use held-out labels, manually inferred targets or
+external fitness data. ProteinGym supervised uses one fixed position fold and
+FLIP2 uses official mutation-order splits. Preserve the supplied partitions.
 
 All learned parameters must be initialized randomly and trained in this
 session. **External pretrained protein models or embeddings (ESM, ProtT5,
@@ -59,6 +62,13 @@ eleven `OUTPUT_ROOT/predictions/<task>.jsonl` files. Every line has exactly:
 {"example_id":"...","prediction":{}}
 ```
 
+Each invocation has a separate **512 MiB** limit (536,870,912 bytes) for the
+entire `OUTPUT_ROOT` tree. Both development and replay sum the logical sizes of
+all regular files, including auxiliary files outside `predictions/`. Only
+directories and regular files are permitted. Symlinks and special files are
+rejected. If either the original or swapped pass violates these rules, the
+submission cannot receive a ranked score.
+
 ## Prediction formats
 
 - Classification tasks use `{"scores":[...]}` with 2/10/2/1195/2/2 finite
@@ -66,14 +76,16 @@ eleven `OUTPUT_ROOT/predictions/<task>.jsonl` files. Every line has exactly:
   `subcellular_localization`, `binary_localization`, `fold`, `yeast_ppi`, and
   `human_ppi`. Scores are normalized to probabilities by dividing by their sum,
   and the argmax is the predicted class.
-- Regression tasks (`fluorescence`, `stability`, `beta_lactamase`,
+- Regression tasks (`proteingym_zero_shot`, `proteingym_supervised`, `flip2`,
   `ppi_affinity`) use `{"value":0.0}` with a finite number.
 - `secondary_structure` uses `{"ss3_scores":[[...],[...],...]}` — one 3-value
   score vector per residue, list length exactly the length of the input
   `sequence`, each vector finite, nonnegative, positive-sum.
 
-A malformed, missing, duplicate, or unknown prediction zeros only that
-top-level task (`skill = 0.0`).
+Ranking requires valid predictions for all eleven tasks, including both
+orientations of human and yeast PPI. Missing, malformed, duplicate or
+unknown predictions make the submission ineligible. Partial metrics are
+diagnostic only. A numeric fallback reward of zero carries no rank.
 
 ## Scoring
 
@@ -97,14 +109,17 @@ Each task is converted into a chance-calibrated signed skill `v_k`:
   where accuracy counts only residues where ground-truth `valid_mask` is set
   pooled over all residues, and `0.4306464618` is the CB513 majority-class coil
   baseline.
-- **`fluorescence`, `stability`, `beta_lactamase`**: signed Spearman rank
-  correlation `v_k = spearman_rho`.
+- ProteinGym uses signed Spearman within each assay. Average assays per protein
+  within each functional category, then average proteins within category and
+  give the five categories equal weight. FLIP2 averages two signed Spearman
+  correlations, one for TrpB and one for Hydro. Ties use average ranks. A
+  constant vector or a group with fewer than two variants contributes zero.
 - **`ppi_affinity`**: `v_k = 1 - rmse / 3.083206134` on the original label scale
   (calibrated against the constant-mean test RMSE anchor `3.083206134`; RMSE and
   Spearman ρ are also reported).
 - **Four-pillar aggregation**: tasks are averaged within four equal-weight (`1/4`)
   capability pillars:
-  - `Function`: `("fluorescence", "stability", "beta_lactamase", "solubility")`
+  - `Function`: `("proteingym_zero_shot", "proteingym_supervised", "flip2", "solubility")`
   - `Localization`: `("subcellular_localization", "binary_localization")`
   - `Structure`: `("fold", "secondary_structure")`
   - `Protein interactions`: `("yeast_ppi", "human_ppi", "ppi_affinity")`

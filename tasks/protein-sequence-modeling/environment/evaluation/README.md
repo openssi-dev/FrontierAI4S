@@ -1,34 +1,42 @@
 # Self-service development evaluation
 
-Score yourself whenever you want. There is **no evaluation service and no
-wrapper** — `score.py` is the same code the verifier runs, so a number you get
-here is the number the grader would give on the same predictions.
+Run a trusted development package on the labeled tune split. The command
+stages label-free inputs, runs `infer.sh` twice in separate output directories
+and matches predictions by example ID. The second pass swaps and shuffles
+human and yeast PPI pairs and retains one example per other task. This local
+command runs with your permissions and does not sandbox the package.
 
 ```bash
-# after writing predictions (and optional swapped PPI predictions) for the tune split
 python3 /workspace/evaluation/score.py \
-    --predictions OUTPUT_ROOT/predictions \
+    --submission /workspace/submission \
     --labels /workspace/data/tune \
     --stats /workspace/data/stats.json
 ```
 
-If you also run inference on swapped `(sequence_b, sequence_a)` inputs for
-`yeast_ppi` and `human_ppi`, pass `--swapped-predictions SWAPPED_OUT/predictions`
-(or place `yeast_ppi_swapped.jsonl` / `human_ppi_swapped.jsonl` inside
-`OUTPUT_ROOT/predictions`) to reproduce the verifier's exact two-orientation
-symmetric PPI probability averaging `p_sym = 0.5 * (p_ab + p_ba)`.
+With `--submission`, each output directory must independently satisfy the
+[512 MiB limit](../contract.md#invocation), including auxiliary files.
+A violation stops scoring. Saved predictions alone cannot establish what
+other files a package wrote during inference.
 
-`score.py` prints a per-task and four-pillar report plus the primary `score`
-(`reward`), and flags any task whose predictions violate the contract with an
-`invalid_reason` instead of silently hiding the failure — read those, they mean
-the package would zero that task in the real verifier.
+To score existing outputs, replace `--submission ...` with
+`--predictions OUT/predictions --swapped-predictions SWAPPED_OUT/predictions`.
+Alternatively, place `yeast_ppi_swapped.jsonl` and `human_ppi_swapped.jsonl`
+in the original predictions directory. Each pair's probability is
+`0.5 * (p_ab + p_ba)`.
+
+All 11 tasks and both PPI orders must validate for an official aggregate.
+Otherwise `rank_eligible` is false, `score`, `reward` and `signed_score` are
+null and `invalid_tasks` lists the affected tasks. Task metrics, pillars and
+`diagnostic_signed_score` remain available for debugging. Single-order
+diagnostics use the supplied order. Invalid or missing tasks contribute zero
+only to diagnostics.
 
 ## What is here
 
 | File | Purpose |
 | --- | --- |
 | `metrics.py` | The scoring implementation: `score_task(...)` computes chance-calibrated V3 task `skill` (`reward`) and symmetric PPI diagnostics; `aggregate_pillars(details)` computes the 4 equal-weight capability pillars (`Function`, `Localization`, `Structure`, `Protein interactions`), `signed_score`, and `score = clip(signed_score, 0, 1)`. |
-| `score.py` | A thin driver over `metrics.py` for a directory of predictions and labels. |
+| `score.py` | Runs both passes or scores saved predictions against labeled examples. |
 
 `metrics.py` is kept **byte-identical** with `tests/metrics.py`, which the
 trusted grader imports; a unit test enforces it. That is the whole point: the
@@ -48,7 +56,6 @@ on a proxy loss that ignores class imbalance or pillar balance.
 `fit` and `tune` are labeled and yours to use. The held-out eval split is not
 mounted in this container: its inputs and labels live only in the verifier and
 grader environments. Scores on `tune` are therefore an estimate, and `tune` is
-small for some tasks — `yeast_ppi` has 95 rows, `human_ppi` 315, `ppi_affinity`
-203 — so treat single-task movements on those as noisy and prefer the four-pillar
+small for some tasks — `yeast_ppi` has 95 rows and `ppi_affinity` 203 — so treat single-task movements on those as noisy and prefer the four-pillar
 aggregate when deciding what to keep. Note also that `SEQ_K["fold"] = 136` is
 calibrated to the 136 observed fold classes in `test_fold_holdout`.

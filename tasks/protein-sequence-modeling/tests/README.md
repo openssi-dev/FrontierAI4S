@@ -21,10 +21,21 @@ Two-service replay, mirroring `clinical-trial-modeling`:
   plus a flat `reward.json` (with both `"score"` and `"reward"`) to
   `/sealed/results`, which `main_verifier.py` copies to `/logs/verifier`.
 
-Failure handling: a malformed, missing, duplicate, or unknown prediction file
-zeros only that task (`skill = 0.0`) and records `invalid_reason`; setup
-failures (bad submission package, input hash mismatch, snapshot mismatch) abort
-the run and are therefore distinguishable from measured model performance.
+Ranking requires 11 valid tasks, including both PPI orders. Missing, malformed,
+duplicate or unknown predictions invalidate the submission. The report keeps
+per-task diagnostics, `invalid_tasks`, pillars and `diagnostic_signed_score`,
+with null official aggregates and `rank_eligible=false`. Harbor receives
+numeric zeros for `score`, `reward` and `rank_eligible` plus `invalid_submission=1`.
+The runner omits these evaluations from the score curve. Manifest and hash
+mismatches remain setup errors.
+
+The two services share a monotonic clock on the verifier host. Main publishes
+`PUBLISH_BY` atomically when it starts. Of 86,400 seconds, 120 are reserved for
+sealing, 480 for grading and 60 for copying results and exit. Validation,
+staging and both inference runs share the first 85,740 seconds.
+`PEER_PROTEIN_INFERENCE_TIMEOUT_SECONDS` can shorten that window. The grader
+uses the publication deadline even if it started earlier. Standalone grading
+can override the wait with `--wait-seconds`.
 
 Isolation boundary: inference runs in a container without the private labels
 and cannot modify inputs (read-only mount), inspect Pass 1 outputs during Pass 2
@@ -63,13 +74,18 @@ arXiv:2206.02096), building on the upstream TAPE (**Rao et al.**, *NeurIPS*
 SKEMPI datasets.
 
 Following PEER's taxonomy of protein sequence understanding into four core
-biological capability families, the primary V4/V3 benchmark score (`score` /
+biological capability families, the primary benchmark score (`score` /
 `reward` in `reward.json`)
 aggregates chance-calibrated per-task skills $v_k$ across four equal-weight
 ($1/4$) pillars:
 
-1. **Function ($1/4$)**: mean of `fluorescence` ($\rho_s$), `stability`
-   ($\rho_s$), `beta_lactamase` ($\rho_s$), and `solubility`
+1. ProteinGym uses signed Spearman within each assay. Average assays per protein
+  within each functional category, then average proteins within category and
+  give the five categories equal weight. FLIP2 averages two signed Spearman
+  correlations, one for TrpB and one for Hydro. Ties use average ranks. A
+  constant vector or a group with fewer than two variants contributes zero.
+   **Function ($1/4$)**: mean of `proteingym_zero_shot` ($\rho_s$), `proteingym_supervised`
+   ($\rho_s$), `flip2` ($\rho_s$), and `solubility`
    ($\frac{\text{BA} - 1/2}{1 - 1/2}$).
 2. **Localization ($1/4$)**: mean of `subcellular_localization`
    ($\frac{\text{BA} - 1/10}{1 - 1/10}$) and `binary_localization`
@@ -97,11 +113,11 @@ For the undirected physical interaction tasks `yeast_ppi` and `human_ppi`,
 pair-input benchmarks are notoriously vulnerable to ordered-pair artifacts and
 hub/length biases (**Park & Marcotte**, *"Flaws in evaluation schemes for
 pair-input computational predictions"*, *Nature Methods* 9, 1134–1136, 2012,
-doi:`10.1038/nmeth.2259`). In upstream PEER `human_ppi`, positive pairs exhibit a
+doi:`10.1038/nmeth.2259`). The former PEER `human_ppi` split exhibited a
 systematic ordering artifact where `len(sequence_b) > len(sequence_a)` by roughly
 $100$ amino acids on average, allowing an asymmetric sequence-free heuristic such
 as $p(A, B) = \sigma(|B| - |A|)$ to score far above chance on canonical `(A, B)`
-inputs alone. Evaluating every undirected pair in both orientations `(A, B)` and
+inputs alone. HIPPIE HC-HRNI3 replaces this split and keeps the same scoring rule. Evaluating every undirected pair in both orientations `(A, B)` and
 `(B, A)` in the label-free `main` container and scoring the symmetrized
 interaction probability $p_{\text{sym}} = \frac{1}{2}(p(A, B) + p(B, A))$
 restores physical permutation invariance ($p_{\text{sym}}(A, B) = p_{\text{sym}}(B, A)$)
@@ -140,7 +156,7 @@ Finally, `signed_score` is the equal-weight mean of the four pillars and
   signed V3 skill breakdown before top-level `[0, 1]` clipping.
 - Native task metrics per PEER dataset: `accuracy`, `balanced_accuracy`, and
   `macro_f1` for classification tasks; `rmse` and `spearman` for `ppi_affinity`;
-  `spearman` for fitness/stability regressions; and masked `accuracy` plus
+  `spearman` for fitness regressions; and masked `accuracy` plus
   `valid_residues` for `secondary_structure`.
 - Orientation-symmetry diagnostics on `yeast_ppi` and `human_ppi`:
   `p_ab_mean`, `p_ba_mean`, `p_sym_mean`, `asymmetry_mae`

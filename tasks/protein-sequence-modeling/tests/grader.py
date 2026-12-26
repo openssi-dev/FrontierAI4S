@@ -6,6 +6,7 @@ import math
 import time
 from pathlib import Path
 
+import common
 from common import PRIVATE_SCHEMA, SNAPSHOT_SCHEMA, jsonl, sha256, write_json
 from metrics import (
     PPI_SYMMETRIC_TASKS,
@@ -71,7 +72,7 @@ def main():
     parser.add_argument("--sealed", required=True, type=lambda x: Path(x).resolve())
     parser.add_argument("--labels", required=True, type=lambda x: Path(x).resolve())
     parser.add_argument("--output", required=True, type=lambda x: Path(x).resolve())
-    parser.add_argument("--wait-seconds", type=int, default=43200)
+    parser.add_argument("--wait-seconds", type=int, help="Override the wait for standalone replay")
     parser.add_argument(
         "--allow-single-orientation-ppi",
         action="store_true",
@@ -82,11 +83,18 @@ def main():
 
     ready = args.sealed.parent / "READY"
     invalid = args.sealed.parent / "INVALID"
-    deadline = time.monotonic() + args.wait_seconds
+    marker = args.sealed.parent / "PUBLISH_BY"
+    # A sidecar may start well before main. Switch to main's absolute deadline
+    # once it starts. Standalone snapshots can supply an explicit wait instead.
+    use_marker = args.wait_seconds is None
+    deadline = time.monotonic() + (common.VERIFIER_SECONDS if use_marker else args.wait_seconds)
     while not ready.is_file():
         if invalid.is_file():
             return
-        if time.monotonic() > deadline:
+        if use_marker and marker.is_file():
+            deadline = float(marker.read_text())
+            use_marker = False
+        if time.monotonic() >= deadline:
             raise TimeoutError("snapshot not published")
         time.sleep(1)
     snapshot = json.loads((args.sealed / "snapshot.json").read_text())
@@ -141,24 +149,25 @@ def main():
         )
 
     agg = aggregate_pillars(details)
-    score = agg["score"]
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(
         args.output / "report.json",
         {
-            "schema": "peer-protein-report/v4",
-            "score": score,
-            "reward": score,
-            "signed_score": agg["signed_score"],
-            "pillars": agg["pillars"],
-            "task_skills": agg["task_skills"],
+            "schema": "peer-protein-report/v5",
+            **agg,
             "symmetric_ppi_enforced": require_sym,
             "tasks": details,
         },
     )
+    if not agg["rank_eligible"]:
+        write_json(args.output / "reward.json", {
+            "rank_eligible": 0.0, "invalid_submission": 1.0, "score": 0.0, "reward": 0.0,
+        })
+        return
     flat = {
-        "score": score,
-        "reward": score,
+        "rank_eligible": 1.0,
+        "score": agg["score"],
+        "reward": agg["reward"],
         "signed_score": agg["signed_score"],
     }
     for pillar, val in agg["pillars"].items():

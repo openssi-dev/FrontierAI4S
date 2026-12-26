@@ -28,9 +28,9 @@
   },
   "capabilities": {
     "tasks": [
-      "fluorescence",
-      "stability",
-      "beta_lactamase",
+      "proteingym_zero_shot",
+      "proteingym_supervised",
+      "flip2",
       "solubility",
       "subcellular_localization",
       "binary_localization",

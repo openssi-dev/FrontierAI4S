@@ -29,7 +29,7 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD-SHELL", "test -s /workspace/data/manifest.json && test -s /workspace/data/fit/fluorescence.jsonl && test -s /workspace/data/pretrain/uniref50_subset.fasta"]
+      test: ["CMD-SHELL", "test -s /workspace/data/manifest.json && test -s /workspace/data/fit/proteingym_zero_shot.jsonl && test -s /workspace/data/pretrain/uniref50_subset.fasta"]
       interval: 5s
       timeout: 5s
       retries: 3

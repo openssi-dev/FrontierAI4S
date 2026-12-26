@@ -1,9 +1,6 @@
 # References
 
-Measured runs and model specifications from the task author. Only the starter recipe has been
-reproduced in this setup (`/workspace/baseline/starter/RESULTS.md`); treat the rest as
-context, not as checked results. Read the executable starter first, then use the measured runs
-here to decide what to keep, change, or replace.
+The measured runs predate the revised Function tasks. The model specifications use the current task names.
 
 ## Recommended starting point
 
@@ -24,15 +21,6 @@ Nothing about it is privileged. Replace any part of it.
 under this task's budget, with the provenance needed to reproduce or beat it:
 configuration, tokens seen, throughput, wall clock, model-selection trace, and
 per-task rewards on the held-out split.
-
-Two things to take from it rather than re-deriving:
-
-- **The trivial control scores 0.2874.** A constant predictor collects most of
-  the accuracy-based tasks, so a reward near 0.3 means nothing has been learned.
-  Always read a score next to that number.
-- **`fold` is where the headroom is.** The reference reaches 0.1212 over 1,195
-  classes while most other tasks are past 0.65. It is the task most likely to
-  separate serious attempts.
 
 ## What is deliberately absent
 

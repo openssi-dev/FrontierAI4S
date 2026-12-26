@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Materialize pinned PEER protein data into the peer-protein-input/v1 layout.
+"""Materialize pinned protein data into the peer-protein-input/v2 layout.
 
-Downloads the public PEER/TAPE archives (pinned URL + md5), converts each LMDB
+Downloads PEER/TAPE, fitness and HIPPIE sources, converts each
 split to JSONL, and writes three views under the target directory:
 
   public/development/   fit/<task>.jsonl, tune/<task>.jsonl, stats.json, manifest.json
   public/verifier/      <task>.jsonl (inputs only), manifest.json
   private/              <task>.jsonl (labels only), manifest.json
 
-Requires: python3, `pip install lmdb numpy`. Safe to rerun; downloads are
+Requires: python3, `pip install lmdb numpy pyarrow`. Safe to rerun; downloads are
 cached under <target>/cache and views are rebuilt atomically.
 """
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -24,45 +25,37 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-SCHEMA = "peer-protein-input/v1"
-PRIVATE_SCHEMA = "peer-protein-private-labels/v1"
-TAPE = "http://s3.amazonaws.com/songlabdata/proteindata/data_pytorch"
+import fitness
+import hippie
+
+SCHEMA = "peer-protein-input/v2"
+PRIVATE_SCHEMA = "peer-protein-private-labels/v2"
+TAPE = "https://s3.amazonaws.com/songlabdata/proteindata/data_pytorch"
 PEER = "https://miladeepgraphlearningproteindata.s3.us-east-2.amazonaws.com"
+MIRROR = "https://huggingface.co/datasets/hazemessam"
+PARQUET = "https://huggingface.co/datasets/taylor-joren/peer/resolve/9593ac715293b1a9388c49e8fa7fa3ddde37171c"
+PARQUET_SPLITS = {
+    "solubility": ("function_prediction/solubility", {
+        "train": "574dfcb86126dcb58d7eee4209c8c6495754cce4c6fdcc3c8e02210df8ad69f4",
+        "valid": "001bf8c2b9bb58b7b59b6af890e3e08fc91bf321d5ed996ab8a2800b043b2099",
+        "test": "19ea12d7303201bb97dfb3289ee78305ca839f0fb4ca6d67d1586740cf50ec2f"}),
+    "binary_localization": ("localization_prediction/binarylocalization", {
+        "train": "cfdc93f8eabbdde6582f9ee0ad3d079ecb8b26d5776c502132807b7e42e29d16",
+        "valid": "df42b75e7b7e3e7573296d148c5046ccab48057ff9473806d2d9232caba8a892",
+        "test": "c06fd4c6f30292d5162acfe78096a073eb21bbb5f9b2fb79488c15e65aadf1c2"}),
+}
 
 # One entry per task: pinned archive, inner LMDB directory name, source-split
 # to view mapping (PEER-standard eval split), task kind, target field(s), and
 # exact expected row counts.
-#
-# The counts were MEASURED from the pinned archives, not copied from torchdrug's
-# dataset docstrings, which disagree with the data they distribute for 16 of the
-# 33 splits. The three PPI docstrings report unique protein sequences rather
-# than labeled pairs (human_ppi train: 6,844 unique proteins forming 35,669
-# pairs), and stability/subcellular_localization/binary_localization appear to
-# have been re-split upstream after the docstrings were written. All eleven md5
-# checksums match, so these counts are what torchdrug itself loads today.
 SPEC = {
-    "fluorescence": dict(
-        url=f"{TAPE}/fluorescence.tar.gz", md5="d63d1d51ec8c20ff0d981e4cbd67457a",
-        inner="fluorescence", kind="regression", target="log_fluorescence",
-        splits={"train": "fit", "valid": "tune", "test": "eval"},
-        counts={"fit": 21446, "tune": 5362, "eval": 27217}),
-    "stability": dict(
-        url=f"{TAPE}/stability.tar.gz", md5="aa1e06eb5a59e0ecdae581e9ea029675",
-        inner="stability", kind="regression", target="stability_score",
-        splits={"train": "fit", "valid": "tune", "test": "eval"},
-        counts={"fit": 53614, "tune": 2512, "eval": 12851}),
-    "beta_lactamase": dict(
-        url=f"{PEER}/peerdata/beta_lactamase.tar.gz", md5="65766a3969cc0e94b101d4063d204ba4",
-        inner="beta_lactamase", kind="regression", target="scaled_effect1",
-        splits={"train": "fit", "valid": "tune", "test": "eval"},
-        counts={"fit": 4158, "tune": 520, "eval": 520}),
     "solubility": dict(
         url=f"{PEER}/peerdata/solubility.tar.gz", md5="8a8612b7bfa2ed80375db6e465ccf77e",
         inner="solubility", kind="classification", classes=2, target="solubility",
         splits={"train": "fit", "valid": "tune", "test": "eval"},
         counts={"fit": 62478, "tune": 6942, "eval": 1999}),
     "subcellular_localization": dict(
-        url=f"{PEER}/peerdata/subcellular_localization.tar.gz", md5="37cb6138b8d4603512530458b7c8a77d",
+        url=f"{MIRROR}/subcellular-localization/resolve/ef41916c36d1b26e1971680b5b111d93ed4dbc9c/original/subcellular_localization.tar.gz", md5="37cb6138b8d4603512530458b7c8a77d",
         inner="subcellular_localization", kind="classification", classes=10, target="localization",
         splits={"train": "fit", "valid": "tune", "test": "eval"},
         counts={"fit": 8420, "tune": 2811, "eval": 2773}),
@@ -82,22 +75,18 @@ SPEC = {
         splits={"train": "fit", "valid": "tune", "cb513": "eval"},
         counts={"fit": 8678, "tune": 2170, "eval": 513}),
     "yeast_ppi": dict(
-        url=f"{PEER}/ppidata/yeast_ppi.zip", md5="3993b02c3080d74996cddf6fe798b1e8",
+        url=f"{MIRROR}/yeast-ppi/resolve/8ec0b99e655b875671f518307e78aa15f9d1caad/original/yeast_ppi.zip", md5="3993b02c3080d74996cddf6fe798b1e8",
         inner="yeast_ppi", kind="pair_classification", classes=2, target="interaction",
         splits={"train": "fit", "valid": "tune", "test": "eval"},
         counts={"fit": 4945, "tune": 95, "eval": 394}),
-    "human_ppi": dict(
-        url=f"{PEER}/ppidata/human_ppi.zip", md5="89885545ebc2c11d774c342910230e20",
-        inner="human_ppi", kind="pair_classification", classes=2, target="interaction",
-        splits={"train": "fit", "valid": "tune", "test": "eval"},
-        counts={"fit": 35669, "tune": 315, "eval": 237}),
+    "human_ppi": dict(kind="pair_classification", classes=2),
     "ppi_affinity": dict(
-        url=f"{PEER}/ppidata/ppi_affinity.zip", md5="d114907fd20c75820e41881f8901e9e4",
+        url=f"{MIRROR}/ppi-affinity/resolve/f7ebd406a606d2e707600b92f32bc322502dffa3/original/ppi_affinity.zip", md5="d114907fd20c75820e41881f8901e9e4",
         inner="ppi_affinity", kind="pair_regression", target="interaction",
         splits={"train": "fit", "valid": "tune", "test": "eval"},
         counts={"fit": 2421, "tune": 203, "eval": 326}),
 }
-TASKS = tuple(SPEC)
+TASKS = fitness.TASKS + tuple(SPEC)
 
 
 def sha256(path):
@@ -215,17 +204,35 @@ def convert_item(task, spec, item):
     return features, label
 
 
+def parquet_rows(task, spec, split, cache):
+    import pyarrow.parquet as parquet
+
+    directory, hashes = PARQUET_SPLITS[task]
+    name = f"{directory}/{split}.parquet"
+    path = cache / name.replace("/", "-")
+    fitness.fetch(path, f"{PARQUET}/{name}", hashes[split], sha256)
+    for row in parquet.read_table(path).to_pylist():
+        if row["split"] != split:
+            raise ValueError(f"Wrong split in {name}")
+        yield {"primary": row["protein_sequence"], spec["target"]: row[spec["target"]]}
+
+
 def convert_task(task, spec, cache, views):
-    archive = download(spec["url"], cache / Path(spec["url"]).name.split("?")[0], spec["md5"])
-    extracted = cache / f"extracted-{task}"
-    if not (extracted / spec["inner"]).is_dir():
-        safe_extract(archive, extracted)
+    archive = cache / Path(spec["url"]).name
+    use_parquet = task in PARQUET_SPLITS and not archive.exists()
+    if not use_parquet:
+        download(spec["url"], archive, spec["md5"])
+        extracted = cache / f"extracted-{task}"
+        if not (extracted / spec["inner"]).is_dir():
+            safe_extract(archive, extracted)
     rows = {"fit": [], "tune": [], "eval": []}
     for source_split, view in spec["splits"].items():
-        lmdb_dir = extracted / spec["inner"] / f"{spec['inner']}_{source_split}.lmdb"
-        if not lmdb_dir.exists():
-            raise FileNotFoundError(f"{task}: missing {lmdb_dir}")
-        for index, item in enumerate(read_lmdb(lmdb_dir)):
+        if use_parquet:
+            records = parquet_rows(task, spec, source_split, cache)
+        else:
+            lmdb_dir = extracted / spec["inner"] / f"{spec['inner']}_{source_split}.lmdb"
+            records = read_lmdb(lmdb_dir)
+        for index, item in enumerate(records):
             features, label = convert_item(task, spec, item)
             rows[view].append({"example_id": f"{task}/{source_split}/{index:06d}",
                                "task": task, "features": features, "label": label})
@@ -251,7 +258,8 @@ def dump_jsonl(path, rows, public_only=False, labels_only=False):
 
 def statistics(views):
     stats = {}
-    for task, spec in SPEC.items():
+    specs = {task: {"kind": "regression"} for task in fitness.TASKS}
+    for task, spec in (specs | SPEC).items():
         fit = views["fit"][task]
         if spec["kind"] in ("regression", "pair_regression"):
             values = [row["label"] for row in fit]
@@ -277,16 +285,20 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: materialize.py TARGET_DIRECTORY")
     missing = [name for name in ("lmdb", "numpy")
-               if __import__("importlib").util.find_spec(name) is None]
+               if importlib.util.find_spec(name) is None]
     if missing:
         # Checked before the 1.6 GB download rather than failing inside read_lmdb.
-        raise SystemExit(f"missing Python packages {missing}: pip install lmdb numpy")
+        raise SystemExit(f"missing Python packages {missing}: pip install lmdb numpy pyarrow")
     target = Path(sys.argv[1]).resolve()
     cache = target / "cache"
     cache.mkdir(parents=True, exist_ok=True)
     views = {"fit": {}, "tune": {}, "eval": {}}
     for task, spec in SPEC.items():
-        convert_task(task, spec, cache, views)
+        if task == "human_ppi":
+            hippie.convert(cache, views, sha256)
+        else:
+            convert_task(task, spec, cache, views)
+    fitness.convert(cache, views, sha256)
     stats = statistics(views)
 
     staging = Path(tempfile.mkdtemp(prefix="peer-materialize-", dir=target))
@@ -318,6 +330,14 @@ def main():
         "files": private_files,
         "fit_standard_deviation": {"ppi_affinity": stats["ppi_affinity"]["std"]},
         "counts": {task: len(views["eval"][task]) for task in TASKS}})
+
+    for source in ("fitness", "hippie"):
+        pins = json.loads(Path(__file__).with_name(f"{source}-splits.json").read_text())
+        for directory, expected in pins.items():
+            files = json.loads((staging / directory / "manifest.json").read_text())["files"]
+            for name, digest in expected.items():
+                if files.get(name) != digest:
+                    raise ValueError(f"{source} split drift: {directory}/{name}")
 
     for name in ("public", "private"):
         final = target / name
