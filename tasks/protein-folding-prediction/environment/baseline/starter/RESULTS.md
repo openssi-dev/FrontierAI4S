@@ -3,52 +3,45 @@
 ## FoldBench v2 · verifier 0.6.0
 
 **Official 49M starter baseline · raw reward 0.08624246** at step 65,335.
-The original one-epoch checkpoint scored 0.01068270 on the same test
-suite. The continuation improved seven tracks and tied two. It changed
-both the training budget and the loss, so the comparison cannot isolate
-the effect of either change. The older 0.0272 estimate used rounded rates
-from a different suite.
+The verifier accepted 1,438 of 1,483 requests. All 1,750 target rows
+contribute to the score, including zeros for missing or invalid predictions.
 
 ### Measured 49M starter
 
-| Metric | Official · step 65,335 | Previous · step 49,001 |
-| --- | ---: | ---: |
-| **Raw reward** | **0.08624246** | 0.01068270 |
-| Before physical discount | 0.09075487 | 0.01124495 |
-| Accepted requests | 1,438 / 1,483 | 1,437 / 1,483 |
-| Above replay size limit | 24 | 24 |
-| GPU out of memory | 21 | 22 |
-| Predictions flagged | 1,434 (99.72%) | 1,437 (100%) |
-| Backbone bond flags | 1,424 | 1,437 |
-| Handedness flags | 526 | 1,401 |
-| Contact flags | 1,049 | 1,160 |
-| Abnormal bonds / checked bonds | 7.28% | 55.18% |
-| Wrong-handed centers / checked centers | 0.16% | 19.64% |
+| Metric | Step 65,335 |
+| --- | ---: |
+| **Raw reward** | **0.08624246** |
+| Before physical discount | 0.09075487 |
+| Accepted requests | 1,438 / 1,483 |
+| Above replay size limit | 24 |
+| GPU out of memory | 21 |
+| Predictions flagged | 1,434 (99.72%) |
+| Backbone bond flags | 1,424 |
+| Handedness flags | 526 |
+| Contact flags | 1,049 |
+| Abnormal bonds / checked bonds | 7.28% |
+| Wrong-handed centers / checked centers | 0.16% |
 
-Both replays used the same suite and grader hashes. The verifier applied
-a single 0.95 multiplier to each flagged prediction, even when multiple
-checks fired. Only four new predictions passed all checks. Among the
-1,437 requests accepted in both runs, the fraction of abnormal bonds
-fell in 1,408 structures and the fraction of wrong-handed centers fell
-in 1,398. The last two table rows pool individual bonds and stereocenters
-across all accepted predictions in each run.
+The verifier applies a single 0.95 multiplier to a flagged prediction,
+even when multiple checks fire. Four predictions passed all checks.
+The last two rows pool individual bonds and stereocenters across accepted
+predictions.
 
 ### Track rewards and coverage
 
-A request can cover multiple targets. Both runs retained all 1,750 rows
-in the denominator. The last two columns count missing or invalid rows.
+A request can cover multiple targets.
 
-| Track | Official | Previous | Official missing / total | Previous missing / total |
-| --- | ---: | ---: | ---: | ---: |
-| monomer_protein | 0.23523011 | 0.00027647 | 2 / 324 | 3 / 324 |
-| monomer_rna | 0.01045000 | 0.00000000 | 0 / 45 | 0 / 45 |
-| monomer_dna | 0.00887986 | 0.00000000 | 0 / 14 | 0 / 14 |
-| interface_protein_protein | 0.15445877 | 0.01392747 | 31 / 261 | 34 / 261 |
-| interface_antibody_antigen | 0.02130515 | 0.00000000 | 12 / 155 | 11 / 155 |
-| interface_protein_peptide | 0.25000000 | 0.06250000 | 6 / 41 | 6 / 41 |
-| interface_protein_rna | 0.05277778 | 0.05277778 | 3 / 51 | 3 / 51 |
-| interface_protein_dna | 0.03601417 | 0.00254464 | 13 / 311 | 13 / 311 |
-| interface_protein_ligand | 0.00000000 | 0.00000000 | 80 / 548 | 81 / 548 |
+| Track | Reward | Missing or invalid / total |
+| --- | ---: | ---: |
+| monomer_protein | 0.23523011 | 2 / 324 |
+| monomer_rna | 0.01045000 | 0 / 45 |
+| monomer_dna | 0.00887986 | 0 / 14 |
+| interface_protein_protein | 0.15445877 | 31 / 261 |
+| interface_antibody_antigen | 0.02130515 | 12 / 155 |
+| interface_protein_peptide | 0.25000000 | 6 / 41 |
+| interface_protein_rna | 0.05277778 | 3 / 51 |
+| interface_protein_dna | 0.03601417 | 13 / 311 |
+| interface_protein_ligand | 0.00000000 | 80 / 548 |
 
 ### Measured references
 
@@ -84,12 +77,12 @@ each modality, then average the five modalities equally.
 
 ### Run details and replication
 
-#### Previous baseline and starting checkpoint
+#### Initial training from scratch
 
 The 49,198,221-parameter starter used random initialization, seed 20260830
 and BF16 on two RTX A6000 GPUs under Apptainer. This hardware differs
 from the H100 Docker environment. Training took 13 h 40 min 54 s including
-the restart. We used the final step 49,001 without test-set selection.
+the restart. Step 49,001 supplied the starting checkpoint for continuation.
 The 98,002 training entries set the one-epoch step budget. The adapter
 and size limits left 28,893 and 29,189 usable records on the two ranks.
 Each rank cycled through its eligible records to fill the budget.
@@ -145,11 +138,10 @@ We evaluated the final checkpoint without selecting on test results.
 #### Independent replay
 
 Independent inference on one RTX A6000 used seed 101, one sample per
-request, three loops and 20 sampling steps. For each checkpoint we discarded an attempt that exhausted
-temporary storage and reran the entire suite with disk-backed caches.
-Both reported runs had zero storage failures. Official inference took
-1 h 23 min 48 s and scoring took 6 min 3 s. The previous baseline took
-1 h 24 min 49 s and 7 min 30 s respectively. The scoring wrapper redirected
+request, three loops and 20 sampling steps. We discarded a replay that
+exhausted temporary storage and reran the full suite with disk-backed
+caches. The reported replay had zero storage failures. Inference took
+1 h 23 min 48 s and scoring took 6 min 3 s. The scoring wrapper redirected
 the FoldBench interpreter and working directory to the local installation.
 
 ```bash
@@ -159,35 +151,13 @@ python grade.py --phase score --sealed "$SEALED" --suite "$SUITE" \
   --ground-truth "$GROUND_TRUTH" --output "$SCORES" --paired-scores "$PAIRED"
 ```
 
-Model file fingerprints (`model.safetensors`, SHA-256)
+Final `model.safetensors` SHA-256
+`288b5f8866c5f1afd02cc88d2394d7fa466e17ef337ed3e51ed7967fad993ac0`.
 
-- Official `288b5f8866c5f1afd02cc88d2394d7fa466e17ef337ed3e51ed7967fad993ac0`
-- Previous `75a07169d394586fda1475710a608a17fff3e9b3f81f1745f724db6484d9befd`.
+## CAPRI gate
 
-## Historical full suite · 1,522 requests
-
-The original starter trained for one epoch on the 100K pool in 3.7 hours
-on six H100s, including one resume. These numbers predate the validation
-split and the CAPRI geometry gate. The old summary weighted all nine
-tracks equally. Keep it separate from v2.
-
-| track | metric | starter | frozen ESMFold2-Fast (reference, `/workspace/data/models`) | native structures (oracle) |
-| --- | --- | ---: | ---: | ---: |
-| monomer_protein | lDDT | 0.000 | 0.822 | 1.000 |
-| monomer_rna | lDDT | 0.000 | 0.569 | 1.000 |
-| monomer_dna | lDDT | 0.000 | 0.372 | 1.000 |
-| interface_protein_protein | DockQ success | 0.057 | 0.552 | 0.993 |
-| interface_antibody_antigen | DockQ success | 0.017 | 0.291 | 0.965 |
-| interface_protein_peptide | DockQ success | 0.118 | 0.608 | 0.941 |
-| interface_protein_rna | DockQ success | 0.086 | 0.529 | 1.000 |
-| interface_protein_dna | DockQ success | 0.058 | 0.649 | 0.964 |
-| interface_protein_ligand | ligand success | 0.000 | 0.511 | 0.998 |
-| **historical flat mean** | | **0.037** | **0.545** | 0.985 |
-
-The historical starter had a protein monomer TM-score of 0.53. The scorer's
-stereochemistry checks reduced its monomer lDDT to zero. The current
-interface gate requires DockQ ≥ 0.23 and either ligand RMSD ≤ 10 Å or
-interface RMSD ≤ 4 Å for macromolecular interfaces.
+The current interface gate requires DockQ ≥ 0.23 and either ligand RMSD
+≤ 10 Å or interface RMSD ≤ 4 Å for macromolecular interfaces.
 
 The CAPRI gate addresses a historical failure mode. A package with
 overlapping chains recovered native contacts despite large RMSD errors.
