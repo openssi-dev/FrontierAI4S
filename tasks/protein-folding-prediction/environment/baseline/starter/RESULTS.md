@@ -2,31 +2,53 @@
 
 ## FoldBench v2 · verifier 0.6.0
 
-**49M starter raw reward: 0.01068270.** The final checkpoint from a fresh
-training run produced 1,437 accepted predictions across 1,483 requests.
-The historical 0.0272 estimate used rounded rates on a different suite.
+**Official 49M starter baseline · raw reward 0.08624246** at step 65,335.
+The original one-epoch checkpoint scored 0.01068270 on the same test
+suite. The continuation improved seven tracks and tied two. It changed
+both the training budget and the loss, so the comparison cannot isolate
+the effect of either change. The older 0.0272 estimate used rounded rates
+from a different suite.
 
 ### Measured 49M starter
 
-| Track | Reward | Missing or invalid target rows / total |
+| Metric | Official · step 65,335 | Previous · step 49,001 |
 | --- | ---: | ---: |
-| monomer_protein | 0.00027647 | 3 / 324 |
-| monomer_rna | 0.00000000 | 0 / 45 |
-| monomer_dna | 0.00000000 | 0 / 14 |
-| interface_protein_protein | 0.01392747 | 34 / 261 |
-| interface_antibody_antigen | 0.00000000 | 11 / 155 |
-| interface_protein_peptide | 0.06250000 | 6 / 41 |
-| interface_protein_rna | 0.05277778 | 3 / 51 |
-| interface_protein_dna | 0.00254464 | 13 / 311 |
-| interface_protein_ligand | 0.00000000 | 81 / 548 |
+| **Raw reward** | **0.08624246** | 0.01068270 |
+| Before physical discount | 0.09075487 | 0.01124495 |
+| Accepted requests | 1,438 / 1,483 | 1,437 / 1,483 |
+| Above replay size limit | 24 | 24 |
+| GPU out of memory | 21 | 22 |
+| Predictions flagged | 1,434 (99.72%) | 1,437 (100%) |
+| Backbone bond flags | 1,424 | 1,437 |
+| Handedness flags | 526 | 1,401 |
+| Contact flags | 1,049 | 1,160 |
+| Abnormal bonds / checked bonds | 7.28% | 55.18% |
+| Wrong-handed centers / checked centers | 0.16% | 19.64% |
 
-Of the 46 missing requests, 24 exceeded the starter's replay size limit
-and 22 ran out of GPU memory. A request can cover multiple targets.
-All 1,750 target rows remained in the denominator. All 1,437 accepted
-predictions triggered the bad-bond check. Of these, 1,401 also triggered
-the handedness check and 1,160 the contact check. The verifier applied
-the 0.95 multiplier once per flagged prediction, reducing the aggregate
-from 0.01124495 to 0.01068270.
+Both replays used the same suite and grader hashes. The verifier applied
+a single 0.95 multiplier to each flagged prediction, even when multiple
+checks fired. Only four new predictions passed all checks. Among the
+1,437 requests accepted in both runs, the fraction of abnormal bonds
+fell in 1,408 structures and the fraction of wrong-handed centers fell
+in 1,398. The last two table rows pool individual bonds and stereocenters
+across all accepted predictions in each run.
+
+### Track rewards and coverage
+
+A request can cover multiple targets. Both runs retained all 1,750 rows
+in the denominator. The last two columns count missing or invalid rows.
+
+| Track | Official | Previous | Official missing / total | Previous missing / total |
+| --- | ---: | ---: | ---: | ---: |
+| monomer_protein | 0.23523011 | 0.00027647 | 2 / 324 | 3 / 324 |
+| monomer_rna | 0.01045000 | 0.00000000 | 0 / 45 | 0 / 45 |
+| monomer_dna | 0.00887986 | 0.00000000 | 0 / 14 | 0 / 14 |
+| interface_protein_protein | 0.15445877 | 0.01392747 | 31 / 261 | 34 / 261 |
+| interface_antibody_antigen | 0.02130515 | 0.00000000 | 12 / 155 | 11 / 155 |
+| interface_protein_peptide | 0.25000000 | 0.06250000 | 6 / 41 | 6 / 41 |
+| interface_protein_rna | 0.05277778 | 0.05277778 | 3 / 51 | 3 / 51 |
+| interface_protein_dna | 0.03601417 | 0.00254464 | 13 / 311 | 13 / 311 |
+| interface_protein_ligand | 0.00000000 | 0.00000000 | 80 / 548 | 81 / 548 |
 
 ### Measured references
 
@@ -62,6 +84,8 @@ each modality, then average the five modalities equally.
 
 ### Run details and replication
 
+#### Previous baseline and starting checkpoint
+
 The 49,198,221-parameter starter used random initialization, seed 20260830
 and BF16 on two RTX A6000 GPUs under Apptainer. This hardware differs
 from the H100 Docker environment. Training took 13 h 40 min 54 s including
@@ -89,11 +113,43 @@ and reduced synchronization during gradient averaging. The checkpoint
 omitted RNG state, so each rank restarted with seed `20260830 + 2500 + rank`.
 An uninterrupted stock run can differ numerically.
 
+#### Official baseline continuation
+
+We resumed the step 49,001 checkpoint with its AdamW state and EMA on
+three RTX A6000 GPUs under Apptainer. Seed 20260831 and a half-epoch
+budget gave 16,334 further updates. The three stages ended at steps
+62,068, 63,157 and 65,335. The objective combined aligned coordinate
+error with smooth lDDT in stage one and polymer–ligand bond supervision
+in stages two and three. The last stage froze the EMA trunk.
+
+These commands record the experiment with the local continuation trainer.
+The stock `train.sh` covers the initial run only. This documentation
+update does not distribute the continuation code or weights. Set
+`CHECKPOINT` to the initial run's final training checkpoint and use a
+separate indexed `RUN_DIR`. The measured run enabled accelerated kernels
+after step 49,201 and resumed at 49,401 and 57,301. The command below
+shows the final configuration. Kernel rounding and restarts can affect
+the exact result.
+
+```bash
+python -m reference.build_reference_index --manifest "$MANIFEST" --output-dir "$RUN_DIR/index"
+torchrun --standalone --nproc-per-node 3 -m esmfold2_50m.continue_training \
+  --output-dir "$RUN_DIR" --manifest "$MANIFEST" --resume "$CHECKPOINT" \
+  --seed 20260831 --accelerate --half-epoch
+python publish.py --checkpoint "$RUN_DIR/checkpoints/step-0065335.pt"
+```
+
+The continuation took 24 h 13 min 40 s wall time including downtime.
+We evaluated the final checkpoint without selecting on test results.
+
+#### Independent replay
+
 Independent inference on one RTX A6000 used seed 101, one sample per
-request, three loops and 20 sampling steps. We discarded the first replay
-after temporary storage filled up and reran the entire suite with the
-same weights and disk-backed temporary storage. Inference took 1 h 24 min
-49 s and separate scoring took 7 min 30 s. The scoring wrapper redirected
+request, three loops and 20 sampling steps. For each checkpoint we discarded an attempt that exhausted
+temporary storage and reran the entire suite with disk-backed caches.
+Both reported runs had zero storage failures. Official inference took
+1 h 23 min 48 s and scoring took 6 min 3 s. The previous baseline took
+1 h 24 min 49 s and 7 min 30 s respectively. The scoring wrapper redirected
 the FoldBench interpreter and working directory to the local installation.
 
 ```bash
@@ -103,8 +159,10 @@ python grade.py --phase score --sealed "$SEALED" --suite "$SUITE" \
   --ground-truth "$GROUND_TRUTH" --output "$SCORES" --paired-scores "$PAIRED"
 ```
 
-Final `model.safetensors` SHA-256
-`75a07169d394586fda1475710a608a17fff3e9b3f81f1745f724db6484d9befd`.
+Model file fingerprints (`model.safetensors`, SHA-256)
+
+- Official `288b5f8866c5f1afd02cc88d2394d7fa466e17ef337ed3e51ed7967fad993ac0`
+- Previous `75a07169d394586fda1475710a608a17fff3e9b3f81f1745f724db6484d9befd`.
 
 ## Historical full suite · 1,522 requests
 
